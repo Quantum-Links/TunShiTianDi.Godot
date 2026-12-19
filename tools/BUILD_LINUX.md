@@ -122,7 +122,7 @@ WESTON_HEADLESS_WIDTH=640 WESTON_HEADLESS_HEIGHT=480 \
 | PortMaster 本体 | `<SD卡根>/MUOS/PortMaster/`，运行时在 `MUOS/PortMaster/libs/` |
 | 运行时实际文件名 | `weston_pkg_0.2.squashfs`（没有 `.aarch64` 中缀） |
 
-**只读部分打成 squashfs。** `tools/linux/ports/build_muos_package.sh` 把 arm64 引擎和 pck 合成一个 `game.squashfs`（zstd-15、128K 块），启动脚本挂到 `/tmp/tsdt` 后直接跑，存档写到 `ports/tunshitiandi/conf/`。引擎 67 MB + pck 84 MB → 91 MB，比散文件省 40%。目录树（`ROMS/`、`ports/`）与 README 一并生成，解压到 SD 根即可。
+**只读部分打成 squashfs。** `tools/linux/ports/build_muos_package.sh` 把 arm64 引擎和 pck 合成一个 `game.squashfs`（gzip、128K 块；muOS 内核的 squashfs 不支持 zstd），启动脚本挂到 `/tmp/tsdt` 后直接跑，存档写到 `ports/tunshitiandi/conf/`。引擎 67 MB + pck 84 MB → 91 MB，比散文件省 40%。入口脚本还带 `run_game.sh`（覆盖 SDL3 手柄映射，避开 westonwrap/source control.txt 重置）和 `exit_hotkey.py`（SELECT+START / MENU+START / R2+SELECT+B 发 SIGTERM 退出）。目录树（`ROMS/`、`ports/`）与 README 一并生成，解压到 SD 根即可。
 
 > 注意：导出模板用 `disable_path_overrides=yes` 编译，`--main-pack` 会被引擎直接拒绝（`compiled without support for path overrides`）。引擎按「可执行文件同目录、同 basename 的 `.pck`」自动找包，所以 squashfs 里必须保留 `TunShiTianDi.arm64` + `TunShiTianDi.pck` 这个配对，不能改名。
 

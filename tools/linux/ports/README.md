@@ -22,7 +22,7 @@ ports/
 
 1. PortMaster → Options → Runtime Manager，装 **WestonPack**（运行时文件 `weston_pkg_0.2.squashfs`，落在 `/mnt/mmc/MUOS/PortMaster/libs/`）。H700 没有 `/dev/dri`，全靠它伪造 DRM 并起 crusty X11。注意实际文件名没有 `.aarch64` 中缀。
 
-正式发行包不在这里手拼，跑 `tools/linux/ports/build_muos_package.sh v1.0.0`，产出 `<SD卡根>/ROMS/Ports/TunShiTianDi.sh` + `<SD卡根>/ports/tunshitiandi/game.squashfs` 的目录树（后者是引擎+pck 的 zstd squashfs）。本目录的 `drm-kiosk.sh` 只用于本地调试，`muos/TunShiTianDi.sh` 是发行用入口。
+正式发行包不在这里手拼，跑 `tools/linux/ports/build_muos_package.sh v1.0.0`，产出 `<SD卡根>/ROMS/Ports/TunShiTianDi.sh` + `<SD卡根>/ports/tunshitiandi/game.squashfs` 的目录树（后者是引擎+pck 的 gzip squashfs，muOS 内核不支持 zstd），同时带上 `run_game.sh`（SDL3 手柄映射覆盖）和 `exit_hotkey.py`（退出热键）。本目录的 `drm-kiosk.sh` 只用于本地调试，`muos/TunShiTianDi.sh` 是发行用入口。
 2. 把本目录放到 `ports/TunShiTianDi/`，游戏本体放同目录的 `TunShiTianDi/` 子目录。
 3. 在端口分类里启动。
 

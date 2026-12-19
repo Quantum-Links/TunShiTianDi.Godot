@@ -1,5 +1,5 @@
 #!/bin/sh
-# 打 muOS / PortMaster 发行包：引擎+pck 合成只读 squashfs（zstd），带入口脚本。
+# 打 muOS / PortMaster 发行包：引擎+pck 合成只读 squashfs（gzip），带入口脚本。
 # 用法：tools/linux/ports/build_muos_package.sh [版本号]
 set -eu
 
@@ -16,17 +16,19 @@ MKSQ="${MKSQUASHFS:-$(command -v mksquashfs || echo "$HOME/tools/squashfs-tools/
 rm -rf "$OUT"
 mkdir -p "$OUT/ROMS/Ports" "$OUT/ports/tunshitiandi"
 
-echo "==> squashfs（zstd 15，128K 块）"
+echo "==> squashfs（gzip，128K 块；muOS 内核不支持 zstd squashfs）"
 # 引擎和 pck 放 squashfs 根，挂载后路径即 /TunShiTianDi.arm64、/TunShiTianDi.pck
 rm -rf "$ROOT/build/_sqstage"
 mkdir -p "$ROOT/build/_sqstage"
 cp "$SRC/TunShiTianDi.arm64" "$SRC/TunShiTianDi.pck" "$ROOT/build/_sqstage/"
 "$MKSQ" "$ROOT/build/_sqstage" "$OUT/ports/tunshitiandi/game.squashfs" \
-    -comp zstd -Xcompression-level 15 -b 128K -noappend -all-root -no-progress
+    -comp gzip -b 131072 -noappend -all-root -no-progress
 rm -rf "$ROOT/build/_sqstage"
 
 cp "$ROOT/tools/linux/ports/muos/TunShiTianDi.sh" "$OUT/ROMS/Ports/TunShiTianDi.sh"
-chmod +x "$OUT/ROMS/Ports/TunShiTianDi.sh"
+cp "$ROOT/tools/linux/ports/muos/run_game.sh" "$OUT/ports/tunshitiandi/run_game.sh"
+cp "$ROOT/tools/linux/ports/muos/exit_hotkey.py" "$OUT/ports/tunshitiandi/exit_hotkey.py"
+chmod +x "$OUT/ROMS/Ports/TunShiTianDi.sh" "$OUT/ports/tunshitiandi/run_game.sh" "$OUT/ports/tunshitiandi/exit_hotkey.py"
 
 cat > "$OUT/README.txt" <<'TXT'
 吞食天地2 HD2D — muOS / PortMaster 版
@@ -48,6 +50,12 @@ cat > "$OUT/README.txt" <<'TXT'
 运行参数
   渲染器 opengl3_es（Mali-G31 只有可靠的 GLES3），音频 ALSA，分辨率 640x480 全屏。
   显示走 WestonPack：H700 无 /dev/dri，westonwrap 会伪造 DRM 设备并起 crusty X11。
+  手柄映射由 run_game.sh 覆盖 SDL_GAMECONTROLLERCONFIG 为 SDL3 序号
+  （Godot 4.5+ 用 SDL3，westonwrap 会先 source control.txt 重置成 muOS 的 SDL2 映射）。
+
+退出
+  SELECT+START、MENU+START 或 R2+SELECT+B 都可以退出并回到 muOS 前端
+  （exit_hotkey.py 监听物理手柄发 SIGTERM；muOS 对 external 内容的 Force Quit 本身匹配不到进程）。
 
 排错
   黑屏/秒退，执行下面几条并把输出发出来：

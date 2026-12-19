@@ -37,6 +37,32 @@ AUDIO="${AUDIO_DRIVER:-ALSA}"
 RES_W="${DISPLAY_WIDTH:-640}"
 RES_H="${DISPLAY_HEIGHT:-480}"
 
+# Godot 4.5+ 在 Linux 用 SDL3 处理手柄。muOS 自带的 gamecontrollerdb 条目是按
+# SDL2 的按键序号写的（把音量键算作 b0/b1），SDL3 只枚举 BTN_*，所有按键序号
+# 少 2 位：按 muOS 默认映射会出现逻辑 A/B 落到物理 X/Y、SELECT/START 变成 LT/RT。
+# 注意 westonwrap.sh 会 source PortMaster/control.txt 并且无条件重置这两个变量，
+# 所以真正生效的覆盖放在 run_game.sh 里，由 westonwrap 在 source 之后调用。
+export SDL_GAMECONTROLLERCONFIG="060000006d750000060700006f730000,muOS-Keys,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,back:b8,start:b9,guide:b10,leftstick:b11,rightstick:b12,dpup:h0.1,dpleft:h0.8,dpright:h0.2,dpdown:h0.4,leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,"
+unset SDL_GAMECONTROLLERCONFIG_FILE
+
+# ---- 退出热键 ----
+# muOS 对 external 内容的全局 Force Quit (R2+SELECT+B) 会按 foreground_process=
+# "external" 去 pgrep，匹配不到实际游戏进程，等于失效。这里自带监听：物理手柄上
+# SELECT+START、MENU+START 或 R2+SELECT+B 都给游戏发 SIGTERM，由 westonwrap 收尾。
+HK_PID=""
+start_hotkey_watcher() {
+    [ -f "$GAMEDIR/exit_hotkey.py" ] || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+    python3 "$GAMEDIR/exit_hotkey.py" >/dev/null 2>&1 &
+    HK_PID=$!
+}
+stop_hotkey_watcher() {
+    [ -n "$HK_PID" ] || return 0
+    kill "$HK_PID" 2>/dev/null
+    wait "$HK_PID" 2>/dev/null
+    HK_PID=""
+}
+
 MNT=/tmp/tsdt
 mkdir -p "$MNT"
 GAME_BIN="$MNT/TunShiTianDi.arm64"
@@ -55,8 +81,18 @@ fi
 
 # ---- 找显示服务 ----
 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
-    cd "$MNT" && exec "./TunShiTianDi.arm64" \
-        --rendering-driver opengl3_es --audio-driver "$AUDIO" --fullscreen
+    cd "$MNT" || exit 1
+    start_hotkey_watcher
+    if [ -x "$GAMEDIR/run_game.sh" ]; then
+        "$GAMEDIR/run_game.sh" "./TunShiTianDi.arm64" \
+            --rendering-driver opengl3_es --audio-driver "$AUDIO" --fullscreen
+    else
+        "./TunShiTianDi.arm64" \
+            --rendering-driver opengl3_es --audio-driver "$AUDIO" --fullscreen
+    fi
+    RC=$?
+    stop_hotkey_watcher
+    exit "$RC"
 fi
 
 WRAP=""
@@ -85,10 +121,23 @@ if [ -n "$WRAP" ]; then
     # crusty_x11egl = crusty 提供 X11 + EGL(OpenGLES)，对应 Godot 的 opengl3_es
     export WESTON_HEADLESS_WIDTH="$RES_W" WESTON_HEADLESS_HEIGHT="$RES_H"
     cd "$MNT" || exit 1
-    exec "$WRAP" headless noop kiosk crusty_x11egl \
-        "$GAME_BIN" \
-        --rendering-driver opengl3_es --audio-driver "$AUDIO" \
-        --resolution "${RES_W}x${RES_H}" -f
+    start_hotkey_watcher
+    # westonwrap 会先 source control.txt，把 SDL_GAMECONTROLLERCONFIG 重置成 muOS 的
+    # SDL2 序号映射；所以传 run_game.sh 给它，在启动 Godot 前再覆盖回 SDL3 序号。
+    if [ -x "$GAMEDIR/run_game.sh" ]; then
+        "$WRAP" headless noop kiosk crusty_x11egl \
+            "$GAMEDIR/run_game.sh" "$GAME_BIN" \
+            --rendering-driver opengl3_es --audio-driver "$AUDIO" \
+            --resolution "${RES_W}x${RES_H}" -f
+    else
+        "$WRAP" headless noop kiosk crusty_x11egl \
+            "$GAME_BIN" \
+            --rendering-driver opengl3_es --audio-driver "$AUDIO" \
+            --resolution "${RES_W}x${RES_H}" -f
+    fi
+    RC=$?
+    stop_hotkey_watcher
+    exit "$RC"
 fi
 
 if [ -d /dev/dri ] && command -v cage >/dev/null 2>&1; then
