@@ -1,13 +1,13 @@
 # Linux 桌面与掌机版
 
-Linux 版和 Windows 版共用一套 2D 画布，主场景、存档和设置完全一致。导出分 `x86_64` 和 `arm64` 两个包，都不带 32 位版本，都要求 glibc 2.28 以上。
+Linux 版和 Windows 版共用一套 2D 画布，主场景、存档和设置完全一致。导出分 `x86_64` 和 `arm64` 两个包，都不带 32 位版本：`arm64` 要求 glibc 2.28 以上，`x86_64` 基线模板在 Ubuntu 22.04 上编译，要求 glibc 2.35 以上。
 
 ## 目标平台
 
-| 包 | CPU 基线 | 编译标志 | 目标设备 | 纹理格式 |
-| --- | --- | --- | --- | --- |
-| `linux-x86_64` | x86-64（SSE2），不含 v2/v3/v4 指令 | `-march=x86-64 -mtune=generic` | 普通 PC、老笔记本、二合一平板 | S3TC/BPTC |
-| `linux-arm64` | ARMv8.0-A（Cortex-A53 同代） | 官方模板，无 ARMv8.1+ 指令 | H700 掌机（RG35XX-H/SP、RG40XX、RG28XX 等） | ETC2/ASTC |
+| 包 | CPU 基线 | 编译标志 | 目标设备 | 纹理格式 | 最低 glibc |
+| --- | --- | --- | --- | --- | --- |
+| `linux-x86_64` | x86-64（SSE2），不含 v2/v3/v4 指令 | `-march=x86-64 -mtune=generic` | 普通 PC、老笔记本、二合一平板 | S3TC/BPTC | 2.35 |
+| `linux-arm64` | ARMv8.0-A（Cortex-A53 同代） | 官方模板，无 ARMv8.1+ 指令 | H700 掌机（RG35XX-H/SP、RG40XX、RG28XX 等） | ETC2/ASTC | 2.28 |
 
 `x86_64` 包不依赖 AVX、FMA、BMI、POPCNT、AES-NI，Sandy/Ivy Bridge、Core 2 这一代机器可以正常启动。`arm64` 包不使用 SVE、点积、FP16、I8MM 等 ARMv8.1 以上的扩展，H700 的 Cortex-A53 不会碰到非法指令。
 
@@ -50,6 +50,18 @@ export GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64
 
 压缩包里带 README、CHANGELOG、许可、三张截图和构建说明，和 Windows 包一致。存档不进包，路径是 `~/.local/share/godot/app_userdata/吞食天地 Godot/Records`。
 
+## GitHub Actions 自动构建
+
+`.github/workflows/linux.yml` 在推送 `v*` tag 或手动 `workflow_dispatch` 时自动构建，不用本机装 Godot/编译模板：
+
+- 在 `ubuntu-22.04` 上安装 Godot 4.7.2 与导出模板
+- 首次运行用 `tools/build_linux_template.sh --install` 重建 x86_64 基线模板并缓存（缓存键包含脚本和校验脚本的哈希；Godot 版本变化会自动失效）
+- 导入资源，导出并校验 `linux-x86_64` / `linux-arm64`
+- 用 `tools/linux/ports/build_muos_package.sh` 额外打一个 muOS / PortMaster arm64 包
+- 产物上传到 Actions artifact；tag 触发时附加到对应 GitHub Release（没有 Release 时自动建 draft）
+
+第一次没有模板缓存时编译 Godot 约 20～40 分钟，之后命中缓存主要只剩导出和打包。手动运行可以在 Actions 页面填可选 `version` 覆盖压缩包版本号。
+
 ## 基线校验
 
 `export_linux.sh` 每次导出后都会跑 `tools/check_linux_abi.py`，不通过就中断，坏包不会流出去。也可以单独跑：
@@ -63,7 +75,7 @@ python3 tools/check_linux_abi.py build/linux-arm64/TunShiTianDi.arm64 --arch arm
 
 | 架构 | 直接判失败 |
 | --- | --- |
-| x86_64 | 以 `v` 开头的 VEX/EVEX 指令（AVX/AVX2/AVX-512）、`fma*`、`andn`/`bextr`/`blsi`/`bzhi`/`mulx`/`pdep`/`pext`/`rorx`/`sarx`/`shlx`/`shrx`、`tzcnt`/`lzcnt`/`popcnt`、`adcx`/`adox`、`aes*`/`pclmulqdq`/`sha*` |
+| x86_64 | 以 `v` 开头的 VEX/EVEX 指令（AVX/AVX2/AVX-512）、`fma*`、`andn`/`bextr`/`blsi`/`bzhi`/`mulx`/`pdep`/`pext`/`rorx`/`sarx`/`shlx`/`shrx`、`popcnt`、`adcx`/`adox`、`aes*`/`pclmulqdq`/`sha*`；`tzcnt`/`lzcnt` 在老 CPU 上会退化成 `rep bsf/bsr`，不判失败（模板编译时仍用 `-mno-bmi` 关掉） |
 | arm64 | SVE（`z`/`p` 寄存器）、`sdot`/`udot`/`usdot`/`mmla` 系、FP16（`fmlal*`/`fmlsl*`）、SM3/SM4/SHA512 扩展；LSE 原子指令（`ldadd`/`ldclr`/`ldset`/`ldeor`/`swp`/`cas`）必须在运行时标志位派发分支内，否则判失败 |
 
 另外还会检查动态符号里的 `GLIBC_x.y` 下限。这个下限由编译模板时用的 glibc 决定：自建的 x86_64 模板在 Ubuntu 22.04（glibc 2.35）上编译，包要求 glibc 2.35；arm64 用官方模板，只要 2.28。想兼容 Ubuntu 20.04 这类老发行版，就在对应的老容器里跑同一个脚本重编 x86_64 模板，再用 `MAX_GLIBC_X86_64=2.31` 或更低的数值覆盖校验上限。
@@ -72,7 +84,7 @@ x86_64 基线模板和两个发行包的实测结果：`glibc 2.28`（arm64）�
 
 ## 掌机部署
 
-Batocera 和 muOS 这类的固件可以当作端口程序塞进去。把 `linux-arm64` 目录放到 `/userdata/roms/ports/TunShiTianDi/`，再把 `tools/linux/ports/TunShiTianDi.sh` 放到 `/userdata/roms/ports/`，在「端口」分类里就能启动。
+Batocera/Knulli 这类的固件可以当作端口程序塞进去：把 `tools/linux/ports/` 里的入口脚本和配置放好，再把 `linux-arm64` 目录放到端口目录的 `TunShiTianDi/` 子目录，在「端口」分类里就能启动。muOS 用 `tools/linux/ports/build_muos_package.sh` 生成它专用的 `ROMS/Ports` + `ports/tunshitiandi/game.squashfs` 布局，详见下面的「muOS + PortMaster」。
 
 - 画面：工程默认 `gl_compatibility`，`window/size/mode=3` 直接全屏。256×240 的画布在 640×480 上按整数倍放大，`stretch/aspect=expand`。H700 的 Mali-G31 走 GLES 3.x，云影和 CRT 滤镜是可选项，帧率不够时先在「设置 → 画面设置」里关掉。
 - 手柄：走 evdev，A/B、Start、十字键和左摇杆已按标准 Linux 手柄映射，接上就能用，也可以在「设置 → 按键映射」里改。
@@ -149,5 +161,5 @@ WESTON_HEADLESS_WIDTH=640 WESTON_HEADLESS_HEIGHT=480 \
 
 - 只有 64 位包。H700 是 aarch64，32 位 ARM 固件（老 RG35XX 的 armhf 系统）装不上。
 - 需要 OpenGL 3.3 / GLES 3.0 以上的驱动。纯软件渲染（llvmpipe）能启动但帧率不够。
-- 老内核（4.9）上 `.note.ABI-tag` 会提示 5.15，这只是 glibc 的建议标记，实际能跑；真正卡住的是 glibc 版本，低于 2.28 的固件需要升级系统。
+- 老内核（4.9）上 `.note.ABI-tag` 会提示 5.15，这只是 glibc 的建议标记，实际能跑；真正卡住的是 glibc 版本，低于各自下限（arm64 2.28 / x86_64 2.35）的固件需要升级系统。
 - 手柄热插拔依赖 udev，容器或极简固件里没有 udev 时手柄不会自动识别。

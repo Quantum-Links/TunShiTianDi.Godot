@@ -24,11 +24,13 @@ GODOT_SRC="${GODOT_SRC:-$ROOT/build/godot-src}"
 JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
 INSTALL=0
 
-for arg in "$@"; do
-    case "$arg" in
-        --install) INSTALL=1 ;;
-        --src) shift; GODOT_SRC="$1" ;;
-        *) echo "未知参数：$arg" >&2; exit 2 ;;
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --install) INSTALL=1; shift ;;
+        --src)
+            [ $# -ge 2 ] || { echo "--src 需要一个目录参数" >&2; exit 2; }
+            GODOT_SRC="$2"; shift 2 ;;
+        *) echo "未知参数：$1" >&2; exit 2 ;;
     esac
 done
 

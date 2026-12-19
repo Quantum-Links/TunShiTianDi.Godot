@@ -1,6 +1,6 @@
 # 吞食天地 HD-2D · PortMaster 包
 
-面向 muOS / Knulli / Batocera 这类无 X 的固件。Godot 4 没有 DRM/KMS 后端，画面靠 PortMaster 的 WestonPack（Weston 合成器）送出去，这也是 PortMaster 官方 Godot 4 端口的做法。
+面向 muOS / Knulli / Batocera 这类无 X 的固件。Godot 4 没有 DRM/KMS 后端，画面靠 PortMaster 的 WestonPack（Weston 合成器）送出去，这也是 PortMaster 官方 Godot 4 端口的做法。本目录同时包含通用 PortMaster 布局和 muOS 专用布局（`muos/` + `build_muos_package.sh`）。
 
 ## 目录
 
@@ -21,12 +21,10 @@ ports/
 ## 安装
 
 1. PortMaster → Options → Runtime Manager，装 **WestonPack**（运行时文件 `weston_pkg_0.2.squashfs`，落在 `/mnt/mmc/MUOS/PortMaster/libs/`）。H700 没有 `/dev/dri`，全靠它伪造 DRM 并起 crusty X11。注意实际文件名没有 `.aarch64` 中缀。
+2. 通用 PortMaster 布局：把本目录放到 `ports/TunShiTianDi/`，游戏本体放同目录的 `TunShiTianDi/` 子目录，在端口分类里启动。本目录的 `drm-kiosk.sh` 只用于本地调试。
+3. muOS 正式发行包不在这里手拼，跑 `tools/linux/ports/build_muos_package.sh v1.0.0`，产出 `<SD卡根>/ROMS/Ports/TunShiTianDi.sh` + `<SD卡根>/ports/tunshitiandi/game.squashfs` 的目录树（后者是引擎+pck 的 gzip squashfs，muOS 内核不支持 zstd），同时带上 `run_game.sh`（SDL3 手柄映射覆盖）和 `exit_hotkey.py`（退出热键）。`muos/TunShiTianDi.sh` 是 muOS 发行用入口。
 
-正式发行包不在这里手拼，跑 `tools/linux/ports/build_muos_package.sh v1.0.0`，产出 `<SD卡根>/ROMS/Ports/TunShiTianDi.sh` + `<SD卡根>/ports/tunshitiandi/game.squashfs` 的目录树（后者是引擎+pck 的 gzip squashfs，muOS 内核不支持 zstd），同时带上 `run_game.sh`（SDL3 手柄映射覆盖）和 `exit_hotkey.py`（退出热键）。本目录的 `drm-kiosk.sh` 只用于本地调试，`muos/TunShiTianDi.sh` 是发行用入口。
-2. 把本目录放到 `ports/TunShiTianDi/`，游戏本体放同目录的 `TunShiTianDi/` 子目录。
-3. 在端口分类里启动。
-
-存档在 `~/.local/share/godot/app_userdata/吞食天地 Godot/Records`，和桌面版格式一致。
+存档：桌面版和通用 PortMaster 在 `~/.local/share/godot/app_userdata/吞食天地 Godot/Records`，和桌面版格式一致；muOS 打包版把 `XDG_DATA_HOME` 指到游戏目录的 `conf/`，实际在 `<SD卡根>/ports/tunshitiandi/conf/godot/app_userdata/吞食天地 Godot/Records`。
 
 ## 说明
 

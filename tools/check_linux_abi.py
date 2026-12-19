@@ -26,7 +26,7 @@ import shutil
 import subprocess
 import sys
 
-MAX_GLIBC_DEFAULT = "2.31"
+DEFAULT_MAX_GLIBC = {"x86_64": "2.35", "arm64": "2.28"}
 
 X86_FORBIDDEN_NAMES = {
     "andn", "bextr", "blsi", "blsmsk", "blsr", "bzhi", "mulx", "pdep", "pext",
@@ -52,9 +52,11 @@ ARM_LSE_NAMES = {
     "ldseta", "ldsetl", "ldeor", "ldeora", "ldeorl", "swp", "swpa", "swpl",
     "cas", "casa", "casl", "casal", "casb", "cash",
 }
+ARM_LSE_REGEX = re.compile(r"^(?:ldadd|ldclr|ldset|ldeor|swp|cas)[abhl]*$")
 ARM_GUARD_WINDOW = 64  # 字节；LSE 指令前的运行时派发检查范围
 
-LINE = re.compile(r"^\s*([0-9a-f]+):\s+(?:[0-9a-f]{2}\s+)*([a-z][a-z0-9.]*)")
+# 捕获完整指令文本（助记符 + 操作数），SVE 的 z/p 寄存器在操作数里，只匹配助记符会漏掉。
+LINE = re.compile(r"^\s*([0-9a-f]+):\s+(?:[0-9a-f]{2}\s+)*(\S.*)$")
 
 
 def find_disassembler(arch: str) -> str:
@@ -78,12 +80,13 @@ def glibc_floor(binary: str) -> str:
 
 def check_x86(insns) -> list[str]:
     problems: list[str] = []
-    for addr, mnemonic in insns:
+    for addr, text in insns:
+        mnemonic = text.split()[0]
         base = mnemonic.split(".")[0]
         if base in X86_FORBIDDEN_NAMES:
-            problems.append(f"0x{addr:x}: {mnemonic} — 需要 x86-64-v2/v3 指令集")
+            problems.append(f"0x{addr:x}: {text} — 需要 x86-64-v2/v3 指令集")
         elif base.startswith("v") and base not in X86_ALLOWED_V:
-            problems.append(f"0x{addr:x}: {mnemonic} — VEX/EVEX 编码，属于 AVX 及以上")
+            problems.append(f"0x{addr:x}: {text} — VEX/EVEX 编码，属于 AVX 及以上")
         if len(problems) >= 20:
             break
     return problems
@@ -92,20 +95,19 @@ def check_x86(insns) -> list[str]:
 def check_arm(insns) -> list[str]:
     problems: list[str] = []
     window: collections.deque = collections.deque(maxlen=16)
-    for addr, mnemonic in insns:
+    for addr, text in insns:
+        mnemonic = text.split()[0]
         base = mnemonic.split(".")[0]
-        if base in ARM_LSE_NAMES:
-            guarded = any(
-                prev_addr >= addr - ARM_GUARD_WINDOW
-                and prev_mnemonic.startswith(("cbz", "cbnz", "ldrb", "ldrh"))
-                for prev_addr, prev_mnemonic in window
-            )
-            if not guarded:
-                problems.append(f"0x{addr:x}: {mnemonic} — LSE 原子指令没有运行时派发保护，Cortex-A53 会 SIGILL")
+        if base in ARM_LSE_NAMES or ARM_LSE_REGEX.match(base):
+            prev = [(a, m) for a, m in window if a >= addr - ARM_GUARD_WINDOW]
+            has_flag = any(m.startswith(("ldrb", "ldrh")) for _, m in prev)
+            has_branch = any(m.startswith(("cbz", "cbnz", "tbz", "tbnz")) for _, m in prev)
+            if not (has_flag and has_branch):
+                problems.append(f"0x{addr:x}: {text} — LSE 原子指令没有运行时派发保护，Cortex-A53 会 SIGILL")
         elif base in ARM_FORBIDDEN_NAMES:
-            problems.append(f"0x{addr:x}: {mnemonic} — 需要 ARMv8.1 以上的扩展")
-        elif ARM_SVE_REGEX.search(mnemonic):
-            problems.append(f"0x{addr:x}: {mnemonic} — SVE 指令")
+            problems.append(f"0x{addr:x}: {text} — 需要 ARMv8.1 以上的扩展")
+        elif ARM_SVE_REGEX.search(text):
+            problems.append(f"0x{addr:x}: {text} — SVE 指令")
         window.append((addr, mnemonic))
         if len(problems) >= 20:
             break
@@ -113,8 +115,9 @@ def check_arm(insns) -> list[str]:
 
 
 def iter_instructions(binary: str, arch: str):
+    tool = find_disassembler(arch)
     proc = subprocess.Popen(
-        [find_disassembler(arch), "-d", "--no-show-raw-insn", binary],
+        [tool, "-d", "--no-show-raw-insn", binary],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
@@ -125,18 +128,21 @@ def iter_instructions(binary: str, arch: str):
         for line in proc.stdout:
             match = LINE.match(line)
             if match:
-                yield int(match.group(1), 16), match.group(2).lower()
+                yield int(match.group(1), 16), match.group(2).strip().lower()
     finally:
         proc.stdout.close()
-        proc.wait()
+        rc = proc.wait()
+    if rc != 0:
+        raise SystemExit(f"反汇编失败：{tool} 退出码 {rc}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("binary")
     parser.add_argument("--arch", choices=("x86_64", "arm64"), required=True)
-    parser.add_argument("--max-glibc", default=MAX_GLIBC_DEFAULT)
+    parser.add_argument("--max-glibc", default=None)
     args = parser.parse_args()
+    max_glibc = args.max_glibc or DEFAULT_MAX_GLIBC[args.arch]
 
     count = 0
     checker = check_x86 if args.arch == "x86_64" else check_arm
@@ -160,10 +166,10 @@ def main() -> int:
 
     if floor != "?":
         ok = tuple(int(p) for p in floor.split(".")[:2]) <= tuple(
-            int(p) for p in args.max_glibc.split(".")[:2]
+            int(p) for p in max_glibc.split(".")[:2]
         )
         if not ok:
-            print(f"  ✗ glibc {floor} 高于允许的 {args.max_glibc}", file=sys.stderr)
+            print(f"  ✗ glibc {floor} 高于允许的 {max_glibc}", file=sys.stderr)
             failed = True
 
     if failed:
