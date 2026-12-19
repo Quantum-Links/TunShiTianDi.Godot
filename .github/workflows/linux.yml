@@ -24,21 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 安装构建依赖
+      - name: 安装宿主导出工具
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config python3-pip \
-            libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev \
-            libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev \
-            libdbus-1-dev libudev-dev libfontconfig1-dev libfreetype6-dev \
-            libwayland-dev libdecor-0-dev \
-            binutils-aarch64-linux-gnu zip squashfs-tools
-          python3 -m pip install --user "scons>=4.5,<5"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.local/bin:$PATH"
-          scons --version | head -2
+            binutils binutils-aarch64-linux-gnu zip squashfs-tools
 
       - name: 安装 Godot 与导出模板
         run: |
@@ -58,11 +49,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable/linux_release.x86_64
-          key: godot-${{ env.GODOT_VERSION }}-x86_64-baseline-${{ hashFiles('tools/build_linux_template.sh', 'tools/check_linux_abi.py') }}
+          key: godot-${{ env.GODOT_VERSION }}-x86_64-ubuntu2004-baseline-${{ hashFiles('tools/build_linux_template.sh', 'tools/check_linux_abi.py') }}
 
-      - name: 重建 x86_64 基线模板（无 BMI2/POPCNT/AVX）
+      - name: 重建 x86_64 基线模板（Ubuntu 20.04 容器，无 BMI2/POPCNT/AVX）
         if: steps.template-cache.outputs.cache-hit != 'true'
-        run: ./tools/build_linux_template.sh --install
+        run: ./tools/build_linux_template.sh --install --container
 
       - name: 导入资源
         run: godot --headless --path . --import

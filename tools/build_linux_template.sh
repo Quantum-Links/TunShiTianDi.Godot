@@ -6,12 +6,17 @@
 # 老赛扬和凌动）上会直接 SIGILL。本项目要求“普通 x86 CPU 能跑”，所以 x86_64
 # 用 -march=x86-64 重新编译一份模板替换掉官方的。
 #
-#   ./tools/build_linux_template.sh                 # 克隆源码、编译、校验
-#   ./tools/build_linux_template.sh --install       # 另外替换本机导出模板
+# 为了兼容 Ubuntu 20.04 这类老系统，推荐用 --container 在 Ubuntu 20.04 容器里编，
+# 产物的 glibc 下限是 2.31；不用容器直接在较新系统上编，glibc 下限会跟着宿主提高。
+#
+#   ./tools/build_linux_template.sh --container            # Ubuntu 20.04 容器里编译并校验
+#   ./tools/build_linux_template.sh --install --container  # 同时替换本机导出模板
+#   ./tools/build_linux_template.sh                        # 直接在本机编译
+#   ./tools/build_linux_template.sh --install              # 直接在本机编译并安装
 #   GODOT_SRC=/path/to/godot ./tools/build_linux_template.sh
 #
-# 需要 gcc、scons>=4.5、pkg-config，以及 X11/Wayland/ALSA/PulseAudio/D-Bus/
-# fontconfig/udev 的开发包。Ubuntu 上的完整依赖：
+# 直接编译需要 gcc、scons>=4.5、pkg-config，以及 X11/Wayland/ALSA/PulseAudio/D-Bus/
+# fontconfig/udev 的开发包。Ubuntu 22.04/24.04 上的完整依赖：
 #   build-essential scons pkg-config libx11-dev libxcursor-dev libxrandr-dev
 #   libxinerama-dev libxi-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev
 #   libpulse-dev libdbus-1-dev libudev-dev libfontconfig1-dev libfreetype6-dev
@@ -23,16 +28,59 @@ GODOT_VERSION="${GODOT_VERSION:-4.7.2}"
 GODOT_SRC="${GODOT_SRC:-$ROOT/build/godot-src}"
 JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
 INSTALL=0
+CONTAINER=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --install) INSTALL=1; shift ;;
+        --container) CONTAINER=1; shift ;;
         --src)
             [ $# -ge 2 ] || { echo "--src 需要一个目录参数" >&2; exit 2; }
             GODOT_SRC="$2"; shift 2 ;;
         *) echo "未知参数：$1" >&2; exit 2 ;;
     esac
 done
+
+# 在 Ubuntu 20.04 容器里跑自己（glibc 2.31）；避免宿主系统的新 glibc 抬高发行包下限。
+if [ "$CONTAINER" = 1 ] && [ "${TEMPLATE_IN_CONTAINER:-0}" != 1 ]; then
+    if [ "$GODOT_SRC" != "$ROOT/build/godot-src" ]; then
+        echo "容器模式下不要同时指定 --src（源码目录固定用 build/godot-src）" >&2
+        exit 2
+    fi
+    RUNTIME="${CONTAINER_RUNTIME:-}"
+    if [ -z "$RUNTIME" ]; then
+        RUNTIME="$(command -v docker || command -v podman || true)"
+    fi
+    [ -n "$RUNTIME" ] || { echo "找不到 docker 或 podman，无法使用 --container" >&2; exit 1; }
+    DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+    mkdir -p "$DATA_HOME"
+    RUN_ARGS=()
+    [ "$INSTALL" = 1 ] && RUN_ARGS+=(--install)
+    exec "$RUNTIME" run --rm \
+        -e TEMPLATE_IN_CONTAINER=1 \
+        -e GODOT_VERSION="$GODOT_VERSION" \
+        -e JOBS="$JOBS" \
+        -e HOST_UID="$(id -u)" \
+        -e HOST_GID="$(id -g)" \
+        -v "$ROOT:$ROOT" \
+        -v "$DATA_HOME:/root/.local/share" \
+        -w "$ROOT" \
+        ubuntu:20.04 bash -lc '
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends \
+    build-essential pkg-config python3-pip git ca-certificates \
+    libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev \
+    libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev \
+    libdbus-1-dev libudev-dev libfontconfig1-dev libfreetype6-dev \
+    libwayland-dev
+python3 -m pip install --user "scons>=4.5,<5"
+export PATH="$HOME/.local/bin:$PATH"
+./tools/build_linux_template.sh "$@"
+chown -R "$HOST_UID:$HOST_GID" build/godot-src /root/.local/share/godot/export_templates 2>/dev/null || true
+' _ "${RUN_ARGS[@]}"
+fi
 
 # 基线 x86-64（SSE2）所允许的指令集，显式关掉比 -march 更高的全部扩展。
 BASELINE_FLAGS="-O3 -march=x86-64 -mtune=generic
