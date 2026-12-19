@@ -1,35 +1,41 @@
-# 吞食天地 HD-2D · PortMaster 包
+# 吞食天地 HD-2D · 通用 PortMaster 端口
 
-面向 muOS / Knulli / Batocera 这类无 X 的固件。Godot 4 没有 DRM/KMS 后端，画面靠 PortMaster 的 WestonPack（Weston 合成器）送出去，这也是 PortMaster 官方 Godot 4 端口的做法。本目录同时包含通用 PortMaster 布局和 muOS 专用布局（`muos/` + `build_muos_package.sh`）。
+面向 muOS / Knulli / Batocera / ROCKNIX 等无 X 的掌机固件。Godot 4 没有 DRM/KMS 后端，显示统一交给 PortMaster 的 **WestonPack 0.2** 运行库；`port.json` 已把 `weston_pkg_0.2.squashfs` 写进 `attr.runtime`，由 PortMaster / Harbourmaster 检查并安装。
 
-## 目录
+## 包内布局
+
+`tools/linux/ports/build_portmaster.sh` 生成 `build/TunShiTianDi.zip`，zip 根是 Harbourmaster 约定的布局：
 
 ```
-ports/
-├── TunShiTianDi.sh        # 入口，转给 drm-kiosk.sh
-├── drm-kiosk.sh           # 显示后端选择：WestonPack → cage → weston → 已有 X/Wayland
-├── weston-kiosk.ini       # weston 兜底时用：关屏保、关面板
-├── port.json
+TunShiTianDi.zip
+├── TunShiTianDi.sh              # PortMaster 入口脚本（标准 control.txt 前导）
+├── port.json                    # 元数据，声明 runtime 依赖
 ├── gameinfo.xml
 ├── README.md
-└── TunShiTianDi/          # 游戏本体，从 Linux arm64 发行包解压
-    ├── TunShiTianDi.arm64
-    ├── TunShiTianDi.pck
-    └── cover.png          # 可选，封面
+└── tunshitiandi/                # 游戏数据目录（= port.json 的 items 目录）
+    ├── tunshitiandi.aarch64     # Godot 4.7.2 arm64 引擎
+    ├── tunshitiandi.pck
+    ├── run_game.sh              # westonwrap 子命令包装（仅 muOS 修正 SDL3 映射）
+    ├── exit_hotkey.py           # muOS 物理手柄退出组合兜底（读 /dev/muinput/*-source）
+    ├── screenshot.jpg
+    └── licenses/
 ```
 
-## 安装
+PortMaster / Harbourmaster 安装时会按当前固件决定落盘位置：入口脚本放到固件的 ports 脚本目录，其余文件放进 `<ports>/tunshitiandi/`。例如 muOS 是 `<SD卡根>/ROMS/Ports/TunShiTianDi.sh` + `<SD卡根>/ports/tunshitiandi/`；Batocera 两者都在 `/userdata/roms/ports/`。**不需要为每个系统单独打目录结构**。
 
-1. PortMaster → Options → Runtime Manager，装 **WestonPack**（运行时文件 `weston_pkg_0.2.squashfs`，落在 `/mnt/mmc/MUOS/PortMaster/libs/`）。H700 没有 `/dev/dri`，全靠它伪造 DRM 并起 crusty X11。注意实际文件名没有 `.aarch64` 中缀。
-2. 通用 PortMaster 布局：把本目录放到 `ports/TunShiTianDi/`，游戏本体放同目录的 `TunShiTianDi/` 子目录，在端口分类里启动。本目录的 `drm-kiosk.sh` 只用于本地调试。
-3. muOS 正式发行包不在这里手拼，跑 `tools/linux/ports/build_muos_package.sh v1.0.0`，产出 `<SD卡根>/ROMS/Ports/TunShiTianDi.sh` + `<SD卡根>/ports/tunshitiandi/game.squashfs` 的目录树（后者是引擎+pck 的 gzip squashfs，muOS 内核不支持 zstd），同时带上 `run_game.sh`（SDL3 手柄映射覆盖）和 `exit_hotkey.py`（退出热键）。`muos/TunShiTianDi.sh` 是 muOS 发行用入口。
+## 构建
 
-存档：桌面版和通用 PortMaster 在 `~/.local/share/godot/app_userdata/吞食天地 Godot/Records`，和桌面版格式一致；muOS 打包版把 `XDG_DATA_HOME` 指到游戏目录的 `conf/`，实际在 `<SD卡根>/ports/tunshitiandi/conf/godot/app_userdata/吞食天地 Godot/Records`。
+```bash
+./tools/export_linux.sh arm64 --versioned       # 先产出 build/linux-arm64/
+./tools/linux/ports/build_portmaster.sh         # 再打 build/TunShiTianDi.zip + .sha256
+```
 
-## 说明
+## 运行时行为
 
-- 自带 Godot 4.7.2 引擎，不依赖 PortMaster 的 `godot_4.x` 运行时，版本和 `project.godot` 严格对齐。
-- 渲染器固定 `--rendering-driver opengl3_es`，搭配 WestonPack 的 `crusty_x11egl` 通道；Mali-G31 只有可靠的 GLES3 路径。
-- 不要加 `--display-driver wayland`：WestonPack 在无 DRM 设备上提供的是 X11，Godot 默认的 x11 后端才是对的。
-- 手柄走 Godot 自己的 evdev 输入，不需要 `gptokeyb`；按键可在游戏内「设置 → 按键映射」修改。
-- `port.json` 里 `runtime` 留空，WestonPack 由玩家在 Runtime Manager 装，避免版本号写死后自动下载失败。
+- 入口脚本用 PortMaster 标准前导读取 `control.txt`，使用 `$directory`、`$controlfolder`、`$ESUDO`、`$DEVICE_ARCH`、`$DISPLAY_WIDTH/HEIGHT`、`$GPTOKEYB2`、`pm_platform_helper`、`pm_finish` 这些框架变量/函数，不写死任何 CFW 的绝对路径。
+- 启动前检查 `libs/weston_pkg_0.2.squashfs`，缺失时调用 `harbourmaster --quiet --no-check runtime_check`，再挂到 `/tmp/weston`，调用 `westonwrap.sh headless noop kiosk crusty_x11egl`。
+- 存档通过 `XDG_DATA_HOME=$GAMEDIR/conf/` 放在 `ports/tunshitiandi/conf/`，Godot 实际路径是 `ports/tunshitiandi/conf/godot/app_userdata/吞食天地 Godot/Records`。
+- 渲染固定 `--rendering-driver opengl3_es`、`--audio-driver ALSA`，窗口 `-f`，分辨率取 `$DISPLAY_WIDTH x $DISPLAY_HEIGHT`。
+- 手柄由游戏自身通过 evdev/SDL3 读取；`$GPTOKEYB2` 负责 SELECT+START 退出热键。`run_game.sh` 在检测到 `muOS-Input-Source` 输入设备时才用 SDL3 排序的映射覆盖 `SDL_GAMECONTROLLERCONFIG`，其他固件沿用 `get_controls` 提供的映射。
+- muOS 的退出用 `exit_hotkey.py` 兜底：检测到 `/dev/muinput` 时监听物理手柄（`/dev/muinput/*-source`，同时打开 `muOS-Keys`），收到 SELECT+START / MENU+START / R2+SELECT+B 后只给游戏进程发 SIGTERM。muOS 2606 的物理输入节点不是 `/dev/input/event1`（该节点通常不存在），而是 `/dev/muinput/h700-source`；`foreground_process=external` 时系统 `proc_die.sh` 按名字 `pgrep -f` 也匹配不到游戏，且改 `foreground_process` 为进程名会把 westonwrap 一并杀死，所以不修改系统状态。其他固件不启动这个 watcher。
+- 自带 Godot 4.7.2 引擎，不使用 PortMaster 的 `godot_4.x` 运行时；`disable_path_overrides=yes` 编译导致 `--main-pack` 不可用，所以二进制和 pck 必须保持 `tunshitiandi.aarch64` / `tunshitiandi.pck` 配对。

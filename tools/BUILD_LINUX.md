@@ -59,10 +59,10 @@ export GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64
 - 在 `ubuntu-22.04` 上安装 Godot 4.7.2 与导出模板
 - 首次运行用 `tools/build_linux_template.sh --install --container` 在 Ubuntu 20.04 容器里重建 x86_64 基线模板并缓存（缓存键包含脚本和校验脚本的哈希；Godot 版本变化会自动失效）
 - 导入资源，导出并校验 `linux-x86_64` / `linux-arm64`
-- 用 `tools/linux/ports/build_muos_package.sh` 额外打一个 muOS / PortMaster arm64 包
+- 用 `tools/linux/ports/build_portmaster.sh` 额外打一个通用 PortMaster arm64 端口包
 - 产物上传到 Actions artifact；tag 触发时附加到对应 GitHub Release（没有 Release 时自动建 draft）
 
-第一次没有模板缓存时编译 Godot 约 20～40 分钟，之后命中缓存主要只剩导出和打包。手动运行可以在 Actions 页面填可选 `version` 覆盖压缩包版本号。
+第一次没有模板缓存时编译 Godot 约 20～40 分钟，之后命中缓存主要只剩导出和打包。
 
 ## 基线校验
 
@@ -84,76 +84,68 @@ python3 tools/check_linux_abi.py build/linux-arm64/TunShiTianDi.arm64 --arch arm
 
 基线校验目标：`glibc 2.28`（arm64）、`glibc 2.31`（x86_64，Ubuntu 20.04 容器构建）；x86_64 二进制不允许任何 VEX 指令或 v2 以上指令，arm64 二进制只允许大纲原子操作派发分支里的 LSE。实际符号版本和指令集以每次导出时 `check_linux_abi.py` 的输出与 CI 结果为准。用 `qemu-aarch64` 或真机验证时，`--headless --quit-after 90` 能正常加载 ROM 数据即说明资源包和引擎动态库都没问题。
 
-## 掌机部署
+## 掌机部署：通用 PortMaster 端口
 
-Batocera/Knulli 这类的固件可以当作端口程序塞进去：把 `tools/linux/ports/` 里的入口脚本和配置放好，再把 `linux-arm64` 目录放到端口目录的 `TunShiTianDi/` 子目录，在「端口」分类里就能启动。muOS 用 `tools/linux/ports/build_muos_package.sh` 生成它专用的 `ROMS/Ports` + `ports/tunshitiandi/game.squashfs` 布局，详见下面的「muOS + PortMaster」。
+掌机只保留一套通用 PortMaster profile，不再维护 muOS 专用包。`tools/linux/ports/` 的 `port.json` 直接声明必须的运行时，由 PortMaster / Harbourmaster 检查、下载和安装：
 
-- 画面：工程默认 `gl_compatibility`，`window/size/mode=3` 直接全屏。256×240 的画布在 640×480 上按整数倍放大，`stretch/aspect=expand`。H700 的 Mali-G31 走 GLES 3.x，云影和 CRT 滤镜是可选项，帧率不够时先在「设置 → 画面设置」里关掉。
-- 手柄：走 evdev，A/B、Start、十字键和左摇杆已按标准 Linux 手柄映射，接上就能用，也可以在「设置 → 按键映射」里改。
-- 存档：和桌面版同一套 `user://Records`，换机器前把整个目录拷走。
-
-## 无 X 启动（DRM/KMS）
-
-Godot 4.7.2 的 Linux 平台只有三个显示驱动：`x11`、`wayland`、`headless`，没有 DRM/KMS 后端。`platform/linuxbsd/` 下只有 `x11/` 和 `wayland/` 两个实现，官方提案 godot-proposals#6364（Add display driver to support Linux DRM/KMS environment）至今没有合并。降版本也解决不了：Godot 3.x 官方同样只有 X11。
-
-所以无 X 固件走的是“用合成器接 DRM”这条路，和 PortMaster 一致：他们的 Godot 3.x 用 Cebion/frt 的 `platform=frt`（KMSDRM + SDL2），Godot 4 直接发 WestonPack，用 Weston 包一层。
-
-`tools/linux/ports/drm-kiosk.sh` 就是这套配置，按顺序尝试：
-
-1. 已经有 `WAYLAND_DISPLAY` 或 `DISPLAY` → 直接跑游戏。
-2. `cage` 存在 → `cage -s --` 单应用 kiosk，wlroots 的 DRM 后端，常驻内存最小，没有面板和装饰。
-3. `weston` 存在（含 WestonPack 的路径）→ 后台起 `--backend=drm --idle-time=0`，有 `kiosk-shell.so` 就用它，等 socket 出现再启动游戏，退出时一起收掉。
-4. 都没有 → 打印一段能直接照做的提示，不静默黑屏。
-
-配套 `weston-kiosk.ini` 关掉屏保和面板，`Godot` 侧设 `GODOT_WAYLAND_DISABLE_LIBDECOR=1` 省掉窗口装饰依赖，`XDG_RUNTIME_DIR` 固件没有就建一个。
-
-先决条件是 Mesa 有 GBM 平台（panfrost 有）。没有 GBM 的固件（H700 这类闭源 Mali 方案）见下一节，WestonPack 会自动伪造 DRM 设备绕过这个限制。
-
-### muOS + PortMaster
-
-muOS 上不需要 `cage`，也不该自己写 DRM 后端：**PortMaster 的 WestonPack 就是为这件事准备的**，官方 Godot 4 端口全部走这条路。
-
-H700 在 muOS 上没有 `/dev/dri`，`modetest -c` 会返回 `drmGetDevices2() failed ... -2`，`eglinfo` 也没预装。WestonPack 的 `westonwrap.sh` 对这种环境有专门处理，运行日志里会出现
-
-```
-System does not have GBM/DRM support, setting up fake DRM device
+```json
+"rtr": true,
+"runtime": ["weston_pkg_0.2.squashfs"],
+"arch": ["aarch64"],
+"min_glibc": "2.28"
 ```
 
-它自己 `mknod` 一个 `/dev/dri/card0`，用 headless weston 加 crusty 提供 X11（`crusty_x11egl`），Godot 就是以 X11 客户端身份跑起来的，不需要真的 DRM。调用形式固定为
+打包命令：
+
+```bash
+./tools/export_linux.sh arm64 --versioned
+./tools/linux/ports/build_portmaster.sh        # 产出 build/TunShiTianDi.zip + .sha256
+```
+
+zip 约 94 MB，根目录按 Harbourmaster 约定放 `TunShiTianDi.sh`、`port.json`、`gameinfo.xml`、`README.md`，游戏数据放 `tunshitiandi/` 目录（`tunshitiandi.aarch64`、`tunshitiandi.pck`、`run_game.sh`、`screenshot.jpg`、`licenses/`）。
+
+**各系统的目录由 PortMaster 框架处理，不需要逐系统适配。** 安装时 Harbourmaster 按当前固件的平台定义把顶层入口脚本放进脚本目录、其余内容放进端口数据目录：
+
+| 固件 | 入口脚本 | 数据目录 |
+| --- | --- | --- |
+| muOS | `<SD卡根>/ROMS/Ports/TunShiTianDi.sh` | `<SD卡根>/ports/tunshitiandi/`（`ports` 小写） |
+| Batocera / Knulli / ROCKNIX | `/userdata/roms/ports/TunShiTianDi.sh` | `/userdata/roms/ports/tunshitiandi/` |
+
+`TunShiTianDi.sh` 使用 PortMaster 标准前导（`control.txt`、`get_controls`、`$directory`、`$controlfolder`、`$ESUDO`、`$DEVICE_ARCH`、`$DISPLAY_WIDTH/$DISPLAY_HEIGHT`、`$GPTOKEYB2`、`pm_platform_helper`、`pm_finish`），没有写死任何 CFW 路径，也不需要按系统生成不同压缩包。
+
+### 无 X 显示：WestonPack 0.2
+
+Godot 4.7.2 的 Linux 平台只有 `x11`、`wayland`、`headless` 三个显示驱动，没有 DRM/KMS 后端（`platform/linuxbsd/` 下只有 `x11/` 和 `wayland/`，官方提案 godot-proposals#6364 未合并）。无 X 固件统一用 PortMaster 的 **WestonPack 0.2** 合成器层：
+
+1. 入口脚本检查 `$controlfolder/libs/weston_pkg_0.2.squashfs`，缺失时调用 `harbourmaster --quiet --no-check runtime_check weston_pkg_0.2.squashfs`（port.json 的 `runtime` 已声明，PortMaster 安装时也会自动处理）。
+2. 把运行库挂到 `/tmp/weston`，调用 `westonwrap.sh headless noop kiosk crusty_x11egl`。
+3. H700 这类没有 `/dev/dri` 的设备由 westonwrap 自动 `mknod /dev/dri/card0` 伪造 DRM，weston 以 headless 后端 + crusty X11/EGL 提供显示，Godot 按默认 `x11` 驱动 + `--rendering-driver opengl3_es` 启动。
+
+固定调用形式：
 
 ```sh
-WESTON_HEADLESS_WIDTH=640 WESTON_HEADLESS_HEIGHT=480 \
-  /tmp/weston/westonwrap.sh headless noop kiosk crusty_x11egl \
-    ./TunShiTianDi.arm64 --rendering-driver opengl3_es --audio-driver ALSA --resolution 640x480 -f
+$ESUDO env "$weston_dir/westonwrap.sh" headless noop kiosk crusty_x11egl \
+  XDG_DATA_HOME="$CONFDIR" "$GAMEDIR/run_game.sh" "$GAME_BIN" \
+  --resolution "${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}" -f \
+  --rendering-driver opengl3_es --audio-driver ALSA
 ```
 
-**目录结构（muOS 实测，SD1 与 SD2 都适用，两个都在时优先 SD2）：**
+`run_game.sh` 是 westonwrap 的子命令包装：westonwrap 会先 source `control.txt` 并由 `get_controls` 重置 `SDL_GAMECONTROLLERCONFIG`。Godot 4.5+ 使用 SDL3，而 muOS 的 gamecontrollerdb 条目按 SDL2 按钮序号写（含音量键，整体差 2），所以只有检测到 `muOS-Input-Source` 设备时才按 SDL3 序号覆盖映射，其他固件保留 PortMaster 提供的映射。
 
-| 内容 | 路径 |
-| --- | --- |
-| 入口脚本 | `<SD卡根>/ROMS/Ports/TunShiTianDi.sh` |
-| 游戏文件 | `<SD卡根>/ports/tunshitiandi/`（`ports` 是小写） |
-| PortMaster 本体 | `<SD卡根>/MUOS/PortMaster/`，运行时在 `MUOS/PortMaster/libs/` |
-| 运行时实际文件名 | `weston_pkg_0.2.squashfs`（没有 `.aarch64` 中缀） |
-
-**只读部分打成 squashfs。** `tools/linux/ports/build_muos_package.sh` 把 arm64 引擎和 pck 合成一个 `game.squashfs`（gzip、128K 块；muOS 内核的 squashfs 不支持 zstd），启动脚本挂到 `/tmp/tsdt` 后直接跑，存档写到 `ports/tunshitiandi/conf/`。引擎 67 MB + pck 84 MB → 91 MB，比散文件省 40%。入口脚本还带 `run_game.sh`（覆盖 SDL3 手柄映射，避开 westonwrap/source control.txt 重置）和 `exit_hotkey.py`（SELECT+START / MENU+START / R2+SELECT+B 发 SIGTERM 退出）。目录树（`ROMS/`、`ports/`）与 README 一并生成，解压到 SD 根即可。
-
-> 注意：导出模板用 `disable_path_overrides=yes` 编译，`--main-pack` 会被引擎直接拒绝（`compiled without support for path overrides`）。引擎按「可执行文件同目录、同 basename 的 `.pck`」自动找包，所以 squashfs 里必须保留 `TunShiTianDi.arm64` + `TunShiTianDi.pck` 这个配对，不能改名。
-
-**两种发货形态，按需选：**
+**自带引擎，不用 `--main-pack`。** 导出模板用 `disable_path_overrides=yes` 编译，`--main-pack` 会被引擎拒绝（`compiled without support for path overrides`）；引擎按「可执行文件同目录、同 basename 的 `.pck`」自动找包。因此包里保留自带 Godot 4.7.2 引擎，并按要求改成 PortMaster 的 `tunshitiandi.aarch64` + `tunshitiandi.pck` 配对，不能只改名其中一个。
 
 | 形态 | 体积 | 优点 | 代价 |
 | --- | --- | --- | --- |
-| 自带 4.7.2 引擎（当前） | 91 MB（squashfs） | 引擎版本和 `project.godot` 严格对齐，PortMaster 升级运行时也不影响 | 略大 |
+| 自带 4.7.2 引擎（当前） | 94 MB（zip） | 引擎版本和 `project.godot` 严格对齐，PortMaster 升级运行时也不影响 | 略大 |
 | 只发 `.pck`，用 PortMaster 的 `godot_4.7.1` 运行时 | 约 84 MB 散包 | 和生态一致 | 4.7.1 跑 4.7.2 导出的包要实测；需要把 pck 改成运行时 basename 才认；运行时版本由 PortMaster 决定 |
 
-其余两条路在 muOS 上不合适：自写 KMSDRM DisplayServer 得自己发引擎，PortMaster 生态里没有对应运行时，等于放弃它的分发；降到 3.x 用 FRT 要整项目回迁。
+存档通过 `XDG_DATA_HOME=$GAMEDIR/conf/` 放在 `ports/tunshitiandi/conf/`（实际路径 `conf/godot/app_userdata/吞食天地 Godot/Records`），和桌面版存档格式一致；手柄由游戏自己通过 evdev/SDL3 读取，`$GPTOKEYB2` 负责 SELECT+START 退出热键。muOS 上 `pm_platform_helper`（`mod_muOS.txt`）会把 `foreground_process` 写成游戏 basename，而 `proc_die.sh` 用 `pgrep -f <basename>` 会连带匹配 westonwrap/gptokeyb2；启动脚本等游戏进程出现后把 `foreground_process` 改为游戏 PID，退出时恢复 `muxfrontend`，并额外运行 `exit_hotkey.py` 监听 `/dev/muinput/*-source` 与 `muOS-Keys`（muOS 2606 的物理输入节点不是 `/dev/input/event1`）作为 SELECT+START / MENU+START / R2+SELECT+B 的兜底。
 
-### 三种做法的工作量
+### 为什么不用自写 KMSDRM
 
 | 做法 | 改引擎 | 改动量 | 后续成本 |
 | --- | --- | --- | --- |
-| 合成器 kiosk（本仓库采用） | 否 | 启动脚本 ~70 行 + ini，零引擎改动 | 固件升级后重测一次；多一个进程，常驻约 10～25 MB |
+| 合成器 kiosk + WestonPack（本仓库采用） | 否 | 标准 PortMaster 启动脚本，零引擎改动 | 跟随 PortMaster 运行时升级重测；多一个进程，常驻约 10～25 MB |
 | 给 Godot 4 写 KMSDRM DisplayServer | 是，fork 引擎 | 参照 `display_server_x11.cpp`（7604 行）、`display_server_wayland.cpp`（2620 行）+ `wayland_thread.cpp`（6333 行），最小可用实现约 1500～2500 行 C++：DisplayServer 子类 + EGL/GBM surfaceless 上下文 + page flip + libinput 输入 + scons 平台段 | 每次大版本跟 DisplayServer 虚函数表，一个版本约 2～5 天 |
 | 降到 Godot 3.x 用 FRT | 是，换引擎 | 整个工程从 4.x 回迁：`gl_compatibility` 不存在、typed GDScript 语法、`FastNoiseLite`、4.x 的资源和场景格式都要改，几十个文件 | 永久双轨维护 |
 

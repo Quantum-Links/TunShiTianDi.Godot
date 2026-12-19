@@ -1,29 +1,35 @@
 {
-  "version": 2,
+  "version": 4,
   "name": "TunShiTianDi.zip",
   "items": [
     "TunShiTianDi.sh",
-    "drm-kiosk.sh",
-    "weston-kiosk.ini",
-    "TunShiTianDi"
+    "tunshitiandi"
   ],
-  "items_opt": null,
+  "items_opt": [],
   "attr": {
     "title": "吞食天地 HD-2D",
-    "desc": "《吞食天地》HD-2D 版，林克斯制作的非官方同人作品。单人回合制角色扮演，Godot 4.7.2 导出。",
-    "inst": "自带引擎，解压即玩。首次启动前请在 PortMaster 的 Runtime Manager 里装 WestonPack（weston_pkg_0.2），无 X 的固件靠它把画面送到 DRM。",
-    "genres": [
-      "rpg"
-    ],
     "porter": [
       "林克斯"
     ],
-    "image": {},
+    "desc": "《吞食天地》HD-2D 版，林克斯制作的非官方同人作品。单人回合制角色扮演，Godot 4.7.2 导出。",
+    "desc_md": null,
+    "inst": "通过 PortMaster 安装，运行库依赖 WestonPack 0.2 会在安装/启动时自动检查。存档位于 ports/tunshitiandi/conf。",
+    "inst_md": null,
+    "genres": [
+      "rpg"
+    ],
+    "image": null,
     "rtr": true,
-    "runtime": null,
+    "exp": false,
+    "runtime": [
+      "weston_pkg_0.2.squashfs"
+    ],
+    "store": [],
+    "availability": "full",
     "reqs": [],
     "arch": [
       "aarch64"
-    ]
+    ],
+    "min_glibc": "2.28"
   }
 }

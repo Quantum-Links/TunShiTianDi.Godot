@@ -2,11 +2,6 @@ name: Linux builds
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "版本号（如 v1.0.0；留空则取 project.godot 的版本）"
-        required: false
-        default: ""
   push:
     tags:
       - "v*"
@@ -29,7 +24,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            binutils binutils-aarch64-linux-gnu zip squashfs-tools
+            binutils binutils-aarch64-linux-gnu zip
 
       - name: 安装 Godot 与导出模板
         run: |
@@ -63,18 +58,8 @@ jobs:
           GODOT: godot
         run: ./tools/export_linux.sh --versioned
 
-      - name: 构建 muOS / PortMaster 包
-        run: |
-          set -euo pipefail
-          ver="${{ inputs.version }}"
-          if [ -z "$ver" ] && [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
-            ver="${GITHUB_REF#refs/tags/}"
-          fi
-          if [ -z "$ver" ]; then
-            v="$(sed -n 's/^config\/version="\([0-9.]*\)".*/\1/p' project.godot | head -1)"
-            ver="v$v"
-          fi
-          ./tools/linux/ports/build_muos_package.sh "$ver"
+      - name: 构建通用 PortMaster 端口包
+        run: ./tools/linux/ports/build_portmaster.sh
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
@@ -94,5 +79,5 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --title "$tag" \
-              --notes "Linux x86_64 / arm64 与 muOS PortMaster 包"
+              --notes "Linux x86_64 / arm64 与通用 PortMaster 端口包"
           gh release upload "$tag" --repo "$GITHUB_REPOSITORY" build/*.zip build/*.sha256 --clobber
