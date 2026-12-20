@@ -15,7 +15,9 @@ Linux 版和 Windows 版共用一套 2D 画布，主场景、存档和设置完�
 
 Godot 4.7.2 官方 `linux_release.x86_64` 模板里混进了 BMI2（`shlx`/`shrx`）、`popcnt`、`tzcnt`、`aesenc`/`aesdec` 指令，普通运算路径上就有，没有运行时的 CPU 特性派发。这些指令在 Haswell 之前的 CPU 上会直接 `SIGILL`。项目要求“普通 x86 CPU 能跑”，所以 `x86_64` 用 `-march=x86-64` 重新编一份模板替换掉官方的。`arm64` 官方模板本身是 ARMv8.0-A，只有 glibc/libgcc outline-atomics 的 LSE 分支，那些分支前面有 `__aarch64_have_lse_atomics` 标志位检查，A53 上不会执行，可以直接用。
 
-上游 `SConstruct` 里还有一行无条件给 x86_64 加 `-msse4.2 -mpopcnt`，那是按“2009 年以后的 CPU”做的折衷。`build_linux_template.sh` 会在编译前把它改成 `-msse2`，同时用 `-mno-sse3/-mno-ssse3/-mno-sse4.1/-mno-sse4.2/-mno-popcnt/-mno-bmi2/...` 显式关掉基线以上的扩展。脚本可重复执行，已经改过就跳过。
+上游 `SConstruct` 里还有一行无条件给 x86_64 加 `-msse4.2 -mpopcnt`，那是按“2009 年以后的 CPU”做的折衷。`build_linux_template.sh` 会在编译前把它改成 `-msse2`，并通过 SCons 的自定义选项 `ccflags`（小写；Godot 4.7.2 不认命令行大写 `CCFLAGS=`）传入 `-march=x86-64 -mtune=generic` 和 `-mno-sse3/-mno-ssse3/-mno-sse4.1/-mno-sse4.2/-mno-popcnt/-mno-bmi2/...`。脚本可重复执行，已经改过就跳过。
+
+另外两条运行时分派的优化路径也会被显式关闭：编译 mbedTLS 前关掉 `MBEDTLS_AESNI_C`（不生成 `aesenc/aesdec`），给 zstd 传 `-DDYNAMIC_BMI2=0`（不生成 `shlx/shrx/sarx/bzhi`）。它们本来有 CPUID 保护，但直接关掉后 x86_64 模板里完全没有任何 v2 指令，ABI 闸门可以保持最严格的全量禁止。
 
 ## 导出步骤
 
@@ -26,7 +28,7 @@ Godot 4.7.2 官方 `linux_release.x86_64` 模板里混进了 BMI2（`shlx`/`shrx
 ./tools/build_linux_template.sh --install --container
 ```
 
-加 `--container` 会在 `debian:bullseye`（Debian 11）容器里编译，glibc 下限为 2.31，兼容 Ubuntu 20.04 这类老系统。选 Debian 11 而不是 Ubuntu 20.04 是因为两者 glibc 同为 2.31，但 Debian 11 自带 Python 3.9，满足 Godot 4.7.2 `SConstruct` 的 `EnsurePythonVersion(3, 9)`；Ubuntu 20.04 自带 Python 3.8，SCons 会直接报 `Python 3.9 or greater required`。需要本机有 docker 或 podman。不加 `--container` 则直接在本机编译，glibc 下限会跟随宿主（例如 Ubuntu 22.04 是 2.35）。
+加 `--container` 会在 `debian:bullseye`（Debian 11）容器里编译，glibc 下限为 2.31，兼容 Ubuntu 20.04 这类老系统。选 Debian 11 而不是 Ubuntu 20.04 是因为两者 glibc 同为 2.31，但 Debian 11 自带 Python 3.9，满足 Godot 4.7.2 `SConstruct` 的 `EnsurePythonVersion(3, 9)`；Ubuntu 20.04 自带 Python 3.8，SCons 会直接报 `Python 3.9 or greater required`。Debian 11 已归档，容器内使用 `archive.debian.org` 的 bullseye / bullseye-security 源避免官方镜像的 404。需要本机有 docker 或 podman。不加 `--container` 则直接在本机编译，glibc 下限会跟随宿主（例如 Ubuntu 22.04 是 2.35）。
 
 脚本会克隆 `4.7.2-stable` 源码、用基线标志编译 `template_release`、校验指令集，然后把结果装进模板目录，官方原文件备份为 `linux_release.x86_64.official`。编译依赖见脚本头部注释，2 核机器上大约 40 分钟。加 `--install` 是必须的，否则导出仍会用官方模板。
 
