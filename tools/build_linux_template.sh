@@ -70,7 +70,14 @@ if [ "$CONTAINER" = 1 ] && [ "${TEMPLATE_IN_CONTAINER:-0}" != 1 ]; then
         debian:bullseye bash -lc '
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
+# Debian 11 已进入归档：官方镜像的 bullseye-security pool 会陆续 404，
+# 统一改用 archive.debian.org 的完整归档源（仍为 glibc 2.31 / Python 3.9）。
+printf "%s\n" \
+    "deb [check-valid-until=no] http://archive.debian.org/debian bullseye main" \
+    "deb [check-valid-until=no] http://archive.debian.org/debian bullseye-updates main" \
+    "deb [check-valid-until=no] http://archive.debian.org/debian-security bullseye-security main" \
+    > /etc/apt/sources.list
+apt-get -o Acquire::Check-Valid-Until=false update
 apt-get install -y --no-install-recommends \
     build-essential pkg-config python3 python3-pip git ca-certificates \
     libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev \
@@ -82,7 +89,7 @@ python3 -m pip install --user "scons>=4.5,<5"
 export PATH="$HOME/.local/bin:$PATH"
 scons --version || true
 ./tools/build_linux_template.sh "$@"
-chown -R "$HOST_UID:$HOST_GID" build/godot-src /root/.local/share/godot/export_templates 2>/dev/null || true
+chown -R "$HOST_UID:$HOST_GID" build /root/.local/share/godot/export_templates 2>/dev/null || true
 ' _ "${RUN_ARGS[@]}"
 fi
 
@@ -91,7 +98,8 @@ BASELINE_FLAGS="-O3 -march=x86-64 -mtune=generic
     -mno-sse3 -mno-ssse3 -mno-sse4 -mno-sse4.1 -mno-sse4.2
     -mno-popcnt -mno-abm -mno-bmi -mno-bmi2
     -mno-aes -mno-pclmul -mno-avx -mno-avx2 -mno-avx512f
-    -mno-fma -mno-f16c -mno-xop"
+    -mno-fma -mno-f16c -mno-xop
+    -DDYNAMIC_BMI2=0"
 
 if [ ! -d "$GODOT_SRC/.git" ]; then
     echo "==> 克隆 Godot $GODOT_VERSION 源码到 $GODOT_SRC"
@@ -117,9 +125,27 @@ else:
     sys.exit("SConstruct 里找不到预期的 -msse4.2/-mpopcnt，请手动确认后重试")
 PY
 
+echo "==> 关闭 mbedTLS AES-NI 硬件路径（避免生成 aesenc/aesdec）"
+python3 - "$GODOT_SRC/thirdparty/mbedtls/include/mbedtls/mbedtls_config.h" <<'PY'
+import sys
+
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+old = "#define MBEDTLS_AESNI_C\n"
+new = "/* #define MBEDTLS_AESNI_C */  /* 基线 x86-64：关闭 AES-NI，见 tools/BUILD_LINUX.md */\n"
+if old in src:
+    open(path, "w", encoding="utf-8").write(src.replace(old, new, 1))
+    print("已关闭 mbedtls 的 MBEDTLS_AESNI_C")
+elif new in src:
+    print("mbedtls 的 MBEDTLS_AESNI_C 已是关闭状态")
+else:
+    sys.exit("mbedtls_config.h 里找不到预期的 MBEDTLS_AESNI_C，请手动确认后重试")
+PY
+
+echo "==> 关闭 zstd BMI2 动态派发（-DDYNAMIC_BMI2=0）"
 echo "==> 编译 template_release（x86_64 基线，-j$JOBS）"
 ( cd "$GODOT_SRC" && scons -j"$JOBS" platform=linuxbsd target=template_release arch=x86_64 \
-    production=yes lto=none debug_symbols=no CCFLAGS="$BASELINE_FLAGS" )
+    production=yes lto=none debug_symbols=no ccflags="$BASELINE_FLAGS" )
 
 TEMPLATE="$GODOT_SRC/bin/godot.linuxbsd.template_release.x86_64"
 [ -f "$TEMPLATE" ] || { echo "模板未生成：$TEMPLATE" >&2; exit 1; }
