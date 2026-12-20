@@ -1,4 +1,4 @@
-# 吞食天地 HD-2D · 通用 PortMaster 端口
+# 吞食天地 HD-2D · 通用 PortMaster 移植包
 
 面向 muOS / Knulli / Batocera / ROCKNIX 等无 X 的掌机固件。Godot 4 没有 DRM/KMS 后端，显示统一交给 PortMaster 的 **WestonPack 0.2** 运行库；`port.json` 已把 `weston_pkg_0.2.squashfs` 写进 `attr.runtime`，由 PortMaster / Harbourmaster 检查并安装。
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# 打通用 PortMaster 端口包：build/TunShiTianDi.zip + build/TunShiTianDi.zip.sha256。
+# 打通用 PortMaster 移植包：build/TunShiTianDi.zip + build/TunShiTianDi.zip.sha256。
 # 布局符合 Harbourmaster 安装约定：zip 根放入口脚本和元数据，tunshitiandi/ 是数据目录。
 # 用法：tools/linux/ports/build_portmaster.sh
 set -eu

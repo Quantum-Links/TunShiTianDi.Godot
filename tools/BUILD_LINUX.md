@@ -1,6 +1,6 @@
 # Linux 桌面与掌机版
 
-Linux 版和 Windows 版共用一套 2D 画布，主场景、存档和设置完全一致。导出分 `x86_64` 和 `arm64` 两个包，都不带 32 位版本：`arm64` 要求 glibc 2.28 以上，`x86_64` 基线模板在 Ubuntu 20.04 容器里编译，要求 glibc 2.31 以上。
+Linux 版和 Windows 版共用一套 2D 画布，主场景、存档和设置完全一致。导出分 `x86_64` 和 `arm64` 两个包，都不带 32 位版本：`arm64` 要求 glibc 2.28 以上，`x86_64` 基线模板在 Debian 11 (bullseye) 容器里编译，要求 glibc 2.31 以上。
 
 ## 目标平台
 
@@ -26,7 +26,7 @@ Godot 4.7.2 官方 `linux_release.x86_64` 模板里混进了 BMI2（`shlx`/`shrx
 ./tools/build_linux_template.sh --install --container
 ```
 
-加 `--container` 会在 `ubuntu:20.04` 容器里编译，产物 glibc 下限为 2.31，兼容 Ubuntu 20.04 这类老系统；需要本机有 docker 或 podman。不加 `--container` 则直接在本机编译，glibc 下限会跟随宿主（例如 Ubuntu 22.04 是 2.35）。
+加 `--container` 会在 `debian:bullseye`（Debian 11）容器里编译，glibc 下限为 2.31，兼容 Ubuntu 20.04 这类老系统。选 Debian 11 而不是 Ubuntu 20.04 是因为两者 glibc 同为 2.31，但 Debian 11 自带 Python 3.9，满足 Godot 4.7.2 `SConstruct` 的 `EnsurePythonVersion(3, 9)`；Ubuntu 20.04 自带 Python 3.8，SCons 会直接报 `Python 3.9 or greater required`。需要本机有 docker 或 podman。不加 `--container` 则直接在本机编译，glibc 下限会跟随宿主（例如 Ubuntu 22.04 是 2.35）。
 
 脚本会克隆 `4.7.2-stable` 源码、用基线标志编译 `template_release`、校验指令集，然后把结果装进模板目录，官方原文件备份为 `linux_release.x86_64.official`。编译依赖见脚本头部注释，2 核机器上大约 40 分钟。加 `--install` 是必须的，否则导出仍会用官方模板。
 
@@ -57,9 +57,9 @@ export GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64
 `.github/workflows/linux.yml` 在推送 `v*` tag 或手动 `workflow_dispatch` 时自动构建，不用本机装 Godot/编译模板：
 
 - 在 `ubuntu-22.04` 上安装 Godot 4.7.2 与导出模板
-- 首次运行用 `tools/build_linux_template.sh --install --container` 在 Ubuntu 20.04 容器里重建 x86_64 基线模板并缓存（缓存键包含脚本和校验脚本的哈希；Godot 版本变化会自动失效）
+- 首次运行用 `tools/build_linux_template.sh --install --container` 在 Debian 11 容器里重建 x86_64 基线模板并缓存（缓存键包含脚本和校验脚本的哈希；Godot 版本变化会自动失效）
 - 导入资源，导出并校验 `linux-x86_64` / `linux-arm64`
-- 用 `tools/linux/ports/build_portmaster.sh` 额外打一个通用 PortMaster arm64 端口包
+- 用 `tools/linux/ports/build_portmaster.sh` 额外打一个通用 PortMaster arm64 移植包
 - 产物上传到 Actions artifact；tag 触发时附加到对应 GitHub Release（没有 Release 时自动建 draft）
 
 第一次没有模板缓存时编译 Godot 约 20～40 分钟，之后命中缓存主要只剩导出和打包。
@@ -80,11 +80,11 @@ python3 tools/check_linux_abi.py build/linux-arm64/TunShiTianDi.arm64 --arch arm
 | x86_64 | 以 `v` 开头的 VEX/EVEX 指令（AVX/AVX2/AVX-512）、`fma*`、`andn`/`bextr`/`blsi`/`bzhi`/`mulx`/`pdep`/`pext`/`rorx`/`sarx`/`shlx`/`shrx`、`popcnt`、`adcx`/`adox`、`aes*`/`pclmulqdq`/`sha*`；`tzcnt`/`lzcnt` 在老 CPU 上会退化成 `rep bsf/bsr`，不判失败（模板编译时仍用 `-mno-bmi` 关掉） |
 | arm64 | SVE（`z`/`p` 寄存器）、`sdot`/`udot`/`usdot`/`mmla` 系、FP16（`fmlal*`/`fmlsl*`）、SM3/SM4/SHA512 扩展；LSE 原子指令（`ldadd`/`ldclr`/`ldset`/`ldeor`/`swp`/`cas`）必须在运行时标志位派发分支内，否则判失败 |
 
-另外还会检查动态符号里的 `GLIBC_x.y` 下限。这个下限由编译模板时用的 glibc 决定：自建的 x86_64 模板在 Ubuntu 20.04 容器（glibc 2.31）里编译，包要求 glibc 2.31；arm64 用官方模板，只要 2.28。想兼容更老的发行版，就换更老的容器重编 x86_64 模板，再用 `MAX_GLIBC_X86_64=2.28` 之类的数值覆盖校验上限。
+另外还会检查动态符号里的 `GLIBC_x.y` 下限。这个下限由编译模板时用的 glibc 决定：自建的 x86_64 模板在 Debian 11 容器（glibc 2.31）里编译，包要求 glibc 2.31；arm64 用官方模板，只要 2.28。想兼容更老的发行版，就换更老的容器重编 x86_64 模板，再用 `MAX_GLIBC_X86_64=2.28` 之类的数值覆盖校验上限。
 
-基线校验目标：`glibc 2.28`（arm64）、`glibc 2.31`（x86_64，Ubuntu 20.04 容器构建）；x86_64 二进制不允许任何 VEX 指令或 v2 以上指令，arm64 二进制只允许大纲原子操作派发分支里的 LSE。实际符号版本和指令集以每次导出时 `check_linux_abi.py` 的输出与 CI 结果为准。用 `qemu-aarch64` 或真机验证时，`--headless --quit-after 90` 能正常加载 ROM 数据即说明资源包和引擎动态库都没问题。
+基线校验目标：`glibc 2.28`（arm64）、`glibc 2.31`（x86_64，Debian 11 容器构建）；x86_64 二进制不允许任何 VEX 指令或 v2 以上指令，arm64 二进制只允许大纲原子操作派发分支里的 LSE。实际符号版本和指令集以每次导出时 `check_linux_abi.py` 的输出与 CI 结果为准。用 `qemu-aarch64` 或真机验证时，`--headless --quit-after 90` 能正常加载 ROM 数据即说明资源包和引擎动态库都没问题。
 
-## 掌机部署：通用 PortMaster 端口
+## 掌机部署：通用 PortMaster 移植包
 
 掌机只保留一套通用 PortMaster profile，不再维护 muOS 专用包。`tools/linux/ports/` 的 `port.json` 直接声明必须的运行时，由 PortMaster / Harbourmaster 检查、下载和安装：
 
@@ -104,7 +104,7 @@ python3 tools/check_linux_abi.py build/linux-arm64/TunShiTianDi.arm64 --arch arm
 
 zip 约 94 MB，根目录按 Harbourmaster 约定放 `TunShiTianDi.sh`、`port.json`、`gameinfo.xml`、`README.md`，游戏数据放 `tunshitiandi/` 目录（`tunshitiandi.aarch64`、`tunshitiandi.pck`、`run_game.sh`、`screenshot.jpg`、`licenses/`）。
 
-**各系统的目录由 PortMaster 框架处理，不需要逐系统适配。** 安装时 Harbourmaster 按当前固件的平台定义把顶层入口脚本放进脚本目录、其余内容放进端口数据目录：
+**各系统的目录由 PortMaster 框架处理，不需要逐系统适配。** 安装时 Harbourmaster 按当前固件的平台定义把顶层入口脚本放进脚本目录、其余内容放进移植包数据目录：
 
 | 固件 | 入口脚本 | 数据目录 |
 | --- | --- | --- |

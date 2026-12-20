@@ -47,7 +47,7 @@ weston_dir=/tmp/weston
 $ESUDO mkdir -p "$weston_dir"
 if [ ! -f "$controlfolder/libs/${weston_runtime}.squashfs" ]; then
   if [ ! -f "$controlfolder/harbourmaster" ]; then
-    pm_message "这个端口需要新版 PortMaster 和 WestonPack 0.2 运行库，请先更新 PortMaster。"
+    pm_message "这个移植包需要新版 PortMaster 和 WestonPack 0.2 运行库，请先更新 PortMaster。"
     sleep 5
     exit 1
   fi

@@ -6,10 +6,12 @@
 # 老赛扬和凌动）上会直接 SIGILL。本项目要求“普通 x86 CPU 能跑”，所以 x86_64
 # 用 -march=x86-64 重新编译一份模板替换掉官方的。
 #
-# 为了兼容 Ubuntu 20.04 这类老系统，推荐用 --container 在 Ubuntu 20.04 容器里编，
-# 产物的 glibc 下限是 2.31；不用容器直接在较新系统上编，glibc 下限会跟着宿主提高。
+# 为了兼容 Ubuntu 20.04/22.04 这类老系统，推荐用 --container 在 Debian 11 (bullseye)
+# 容器里编：glibc 下限是 2.31，且自带 Python 3.9（Godot 4.7.2 的 SConstruct 要求
+# Python >= 3.9，Ubuntu 20.04 自带的是 Python 3.8）。不用容器直接在较新系统上编，
+# glibc 下限会跟着宿主提高。
 #
-#   ./tools/build_linux_template.sh --container            # Ubuntu 20.04 容器里编译并校验
+#   ./tools/build_linux_template.sh --container            # Debian 11 容器里编译并校验
 #   ./tools/build_linux_template.sh --install --container  # 同时替换本机导出模板
 #   ./tools/build_linux_template.sh                        # 直接在本机编译
 #   ./tools/build_linux_template.sh --install              # 直接在本机编译并安装
@@ -41,7 +43,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-# 在 Ubuntu 20.04 容器里跑自己（glibc 2.31）；避免宿主系统的新 glibc 抬高发行包下限。
+# 在 Debian 11 容器里跑自己（glibc 2.31 + Python 3.9）；避免宿主系统的新 glibc 抬高发行包下限。
 if [ "$CONTAINER" = 1 ] && [ "${TEMPLATE_IN_CONTAINER:-0}" != 1 ]; then
     if [ "$GODOT_SRC" != "$ROOT/build/godot-src" ]; then
         echo "容器模式下不要同时指定 --src（源码目录固定用 build/godot-src）" >&2
@@ -65,18 +67,20 @@ if [ "$CONTAINER" = 1 ] && [ "${TEMPLATE_IN_CONTAINER:-0}" != 1 ]; then
         -v "$ROOT:$ROOT" \
         -v "$DATA_HOME:/root/.local/share" \
         -w "$ROOT" \
-        ubuntu:20.04 bash -lc '
+        debian:bullseye bash -lc '
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
-    build-essential pkg-config python3-pip git ca-certificates \
+    build-essential pkg-config python3 python3-pip git ca-certificates \
     libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev \
     libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev \
     libdbus-1-dev libudev-dev libfontconfig1-dev libfreetype6-dev \
     libwayland-dev
+python3 --version
 python3 -m pip install --user "scons>=4.5,<5"
 export PATH="$HOME/.local/bin:$PATH"
+scons --version || true
 ./tools/build_linux_template.sh "$@"
 chown -R "$HOST_UID:$HOST_GID" build/godot-src /root/.local/share/godot/export_templates 2>/dev/null || true
 ' _ "${RUN_ARGS[@]}"
