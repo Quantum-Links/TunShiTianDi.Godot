@@ -16,9 +16,17 @@ const KEY_RADIUS := 86.0
 const VISUAL_SCALE := 0.9
 const IDLE_COLOR := Color(1, 1, 1, 0.62)
 const HELD_COLOR := Color(1.12, 0.94, 0.70, 0.97)
+const HEADINGS: Array[Vector2] = [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
+## Travel that sets a heading, about 2 mm on a phone.
+const SLIDE := 30.0
+## Outside the map one slide is one step. The step ends before the fastest menu repeat (0.15 s).
+const STEP_TIME := 0.1
+const REPEAT_DELAY := 0.4
 
 @export var menu_panel: CanvasItem
+@onready var _app: GameApplication = owner
 @onready var _pad: Control = $DirectionPad
+@onready var _arrow: Control = $SlideArrow
 @onready var _keys: Array[Control] = [
 	$DirectionPad/Up, $DirectionPad/Right, $DirectionPad/Down, $DirectionPad/Left,
 	$Confirm, $Cancel,
@@ -29,6 +37,11 @@ var _pulse := 0
 var _unit := 1.0
 var _pad_unit := 1.0
 var _restore_touches: Array[int] = []
+# The finger that steers by sliding, the point its travel is measured from, and the time since it last turned.
+var _slider := NONE
+var _anchor := Vector2.ZERO
+var _slide_time := 0.0
+var _slid_on_map := false
 
 
 func _ready() -> void:
@@ -80,10 +93,11 @@ func _layout() -> void:
 	var play := GameDisplay.play_area(window, margin)
 	# 超宽屏的文字不能随宽度无限放大，否则最上和最下两行会超出屏幕。
 	GameDisplay.touch_hud_width = clampi(2 * floori(120.0 * play.size.x / play.size.y), 256, 460)
-	if not visible:
+	_pad.visible = GameplaySettings.touch_pad()
+	if visible:
+		_layout_buttons(play, window)
+	if not visible or not _pad.visible:
 		GameDisplay.touch_pad_right = -GameDisplay.LOGICAL_WIDTH
-		return
-	_layout_buttons(play, window)
 
 
 func _layout_buttons(play: Rect2i, window: Vector2i) -> void:
@@ -108,6 +122,7 @@ func _layout_buttons(play: Rect2i, window: Vector2i) -> void:
 	var swap := GameplaySettings.swap_touch_ab()
 	_place($Confirm, lower if swap else upper, _unit)
 	_place($Cancel, upper if swap else lower, _unit)
+	_arrow.scale = Vector2.ONE * (_unit * VISUAL_SCALE)
 
 
 func _place(node: Control, center: Vector2, unit: float) -> void:
@@ -124,7 +139,7 @@ func _hit(point: Vector2, previous: int = NONE) -> int:
 	var offset := (point - _center(_pad)) / _pad_unit
 	var radius := offset.length()
 	var reach := PAD_RADIUS * (1.30 if previous >= 0 and previous < A else 1.12)
-	if radius <= reach:
+	if _pad.visible and radius <= reach:
 		if radius < PAD_RADIUS * 0.18:
 			return NONE
 		if absf(offset.x) > absf(offset.y):
@@ -153,6 +168,9 @@ func _input(event: InputEvent) -> void:
 		elif event.pressed:
 			_press(event.index, event.position)
 		else:
+			# A quick flick can end before any drag event is delivered.
+			if event.index == _slider:
+				_slide(event.position)
 			_release(event.index)
 	elif event is InputEventScreenDrag:
 		_drag(event.index, event.position)
@@ -168,15 +186,60 @@ func _input(event: InputEvent) -> void:
 
 func _press(id: int, point: Vector2) -> void:
 	var key := _hit(point)
-	if key != NONE or point.distance_to(_center(_pad)) < PAD_RADIUS * _pad_unit:
+	if key != NONE or _pad.visible and point.distance_to(_center(_pad)) < PAD_RADIUS * _pad_unit:
 		_change(id, key)
+	elif not _pad.visible and _fingers.get(_slider, NONE) == NONE:
+		# A finger that rests without steering gives way to the next one.
+		_fingers.erase(_slider)
+		_fingers[id] = NONE
+		_slider = id
+		_anchor = point
 
 
 func _drag(id: int, point: Vector2) -> void:
-	if _fingers.has(id):
+	if id == _slider:
+		_slide(point)
+	elif _fingers.has(id):
 		var key := _hit(point, _fingers[id])
 		if key != _fingers[id]:
 			_change(id, key)
+
+
+## Sliding on in the held direction pulls the anchor along, and so does sideways drift of up to half that travel.
+## Turning or going back therefore takes the same short slide from wherever the finger is.
+func _slide(point: Vector2) -> void:
+	var heading := _fingers[_slider]
+	var travel := point - _anchor
+	if heading != NONE:
+		var ahead := travel.dot(HEADINGS[heading])
+		if ahead > 0.0:
+			var forward := HEADINGS[heading] * ahead
+			_anchor += forward + (travel - forward).limit_length(ahead * 0.5)
+			travel = point - _anchor
+		_arrow.position = point - _arrow.pivot_offset
+	if maxf(absf(travel.x), absf(travel.y)) < SLIDE * _unit:
+		return
+	if absf(travel.x) > absf(travel.y):
+		heading = 1 if travel.x > 0.0 else 3
+	else:
+		heading = 2 if travel.y > 0.0 else 0
+	_anchor = point
+	_slide_time = 0.0
+	_slid_on_map = _on_map()
+	_arrow.position = point - _arrow.pivot_offset
+	_arrow.rotation = heading * PI * 0.5
+	_arrow.visible = true
+	_change(_slider, heading)
+
+
+func _on_map() -> bool:
+	return _app.mode == ScreenMode.WORLD
+
+
+## The map walks for as long as the finger stays down. Elsewhere a slide moves one step and repeats
+## after a pause. A slide made on the map does nothing in a menu or battle that opens under the finger.
+func _slide_holds() -> bool:
+	return _on_map() or not _slid_on_map and (_slide_time < STEP_TIME or _slide_time >= REPEAT_DELAY)
 
 
 func _change(id: int, key: int) -> void:
@@ -200,13 +263,17 @@ func _release(id: int, canceled := false) -> void:
 	if canceled and _fingers[id] != NONE:
 		_pulse &= ~(1 << _fingers[id])
 	_fingers.erase(id)
+	if id == _slider:
+		_slider = NONE
+		_arrow.visible = false
 	_sync()
 
 
 func _sync() -> void:
 	var mask := _pulse
-	for key in _fingers.values():
-		if key != NONE:
+	for id in _fingers:
+		var key := _fingers[id]
+		if key != NONE and (id != _slider or _slide_holds()):
 			if key < A:
 				mask &= ~15
 			mask |= 1 << key
@@ -225,15 +292,19 @@ func _sync() -> void:
 
 
 ## 主场景在本节点前更新。两次采样间已抬起的轻触仍能被采样一次。
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_pulse = 0
+	_slide_time += delta
+	_slid_on_map = _slid_on_map or _on_map()
 	_sync()
-	set_process(false)
+	set_process(_fingers.get(_slider, NONE) != NONE)
 
 
 func _clear() -> void:
 	_restore_touches.clear()
 	_fingers.clear()
+	_slider = NONE
+	_arrow.visible = false
 	_pulse = 0
 	_sync()
 
