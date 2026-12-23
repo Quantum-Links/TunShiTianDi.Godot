@@ -17,8 +17,12 @@ const VISUAL_SCALE := 0.9
 const IDLE_COLOR := Color(1, 1, 1, 0.62)
 const HELD_COLOR := Color(1.12, 0.94, 0.70, 0.97)
 const HEADINGS: Array[Vector2] = [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
-## Travel that sets a heading, about 2 mm on a phone.
+## Travel that sets the first heading, about 2 mm on a phone.
 const SLIDE := 30.0
+## Turning takes twice as far, so that a thumb rolling while it holds does not turn the party.
+const TURN := 60.0
+## Travel per second that is forgotten while holding. Slow drift would otherwise add up to a turn.
+const DRIFT := 60.0
 ## Outside the map one slide is one step. The step ends before the fastest menu repeat (0.15 s).
 const STEP_TIME := 0.1
 const REPEAT_DELAY := 0.4
@@ -37,8 +41,9 @@ var _pulse := 0
 var _unit := 1.0
 var _pad_unit := 1.0
 var _restore_touches: Array[int] = []
-# The finger that steers by sliding, the point its travel is measured from, and the time since it last turned.
+# The finger that steers by sliding, where it is, the point its travel is measured from, and the time since it last turned.
 var _slider := NONE
+var _slide_point := Vector2.ZERO
 var _anchor := Vector2.ZERO
 var _slide_time := 0.0
 var _slid_on_map := false
@@ -210,6 +215,7 @@ func _drag(id: int, point: Vector2) -> void:
 func _slide(point: Vector2) -> void:
 	var heading := _fingers[_slider]
 	var travel := point - _anchor
+	_slide_point = point
 	if heading != NONE:
 		var ahead := travel.dot(HEADINGS[heading])
 		if ahead > 0.0:
@@ -217,7 +223,7 @@ func _slide(point: Vector2) -> void:
 			_anchor += forward + (travel - forward).limit_length(ahead * 0.5)
 			travel = point - _anchor
 		_arrow.position = point - _arrow.pivot_offset
-	if maxf(absf(travel.x), absf(travel.y)) < SLIDE * _unit:
+	if maxf(absf(travel.x), absf(travel.y)) < (SLIDE if heading == NONE else TURN) * _unit:
 		return
 	if absf(travel.x) > absf(travel.y):
 		heading = 1 if travel.x > 0.0 else 3
@@ -297,7 +303,10 @@ func _process(delta: float) -> void:
 	_slide_time += delta
 	_slid_on_map = _slid_on_map or _on_map()
 	_sync()
-	set_process(_fingers.get(_slider, NONE) != NONE)
+	var steering: bool = _fingers.get(_slider, NONE) != NONE
+	if steering:
+		_anchor = _anchor.move_toward(_slide_point, DRIFT * _unit * delta)
+	set_process(steering)
 
 
 func _clear() -> void:

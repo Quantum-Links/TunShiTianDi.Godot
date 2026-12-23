@@ -9,6 +9,7 @@ var controls: TouchControls
 var checks := 0
 var failures := 0
 var reach := 0.0
+var turn := 0.0
 var start := Vector2.ZERO
 
 
@@ -102,6 +103,7 @@ func _run() -> void:
 	app.start_village_preview()
 	await frames(10)
 	reach = TouchControls.SLIDE * controls._unit
+	turn = TouchControls.TURN * controls._unit
 	start = Vector2(root.size) * Vector2(0.3, 0.4)
 	check(controls.visible and not controls._pad.visible and controls._keys[TouchControls.A].is_visible_in_tree(),
 			"only A and B are drawn")
@@ -128,16 +130,28 @@ func _check_steering() -> void:
 		point += Vector2(-0.4, 0.15) * reach
 		drag(0, point)
 	check(held() == "left", "a long slanted slide keeps its direction")
-	drag(0, point + Vector2(0.8, 0.0) * reach)
-	check(held() == "left", "a small roll back is ignored")
-	point += Vector2(1.1, 0.0) * reach
+	# Measured against the first slide, so this fails if turning becomes as easy as starting.
+	for roll in [Vector2(1.6, 0.0), Vector2(0.6, 1.6), Vector2(0.0, -1.6), Vector2(1.2, 1.2)]:
+		drag(0, point + roll * reach)
+		check(held() == "left", "a thumb rolling while it holds does not turn")
+		drag(0, point)
+	# Four seconds of slow drift, more than twice the distance of a turn.
+	for i in 240:
+		point += Vector2(0.006, 0.008) * turn
+		drag(0, point)
+		controls._process(1.0 / 60.0)
+	check(held() == "left", "slow drift never adds up to a turn")
+	point += Vector2(1.1, 0.0) * turn
 	drag(0, point)
 	check(held() == "right", "going back needs only a short slide, not the way to the start")
-	point += Vector2(0.4, -1.3) * reach
+	point += Vector2(0.4, -1.3) * turn
 	drag(0, point)
 	check(held() == "up", "turn up without lifting")
-	point += Vector2(0.0, 1.1) * reach
-	drag(0, point)
+	# A slide spread over ten frames, as on a phone.
+	for i in 10:
+		point += Vector2(0.0, 0.13) * turn
+		drag(0, point)
+		controls._process(1.0 / 60.0)
 	check(held() == "down", "turn down without lifting")
 	var confirm := controls._center(controls._keys[TouchControls.A])
 	touch(1, confirm, true)
@@ -177,10 +191,10 @@ func _check_map() -> void:
 	await wait(0.6)
 	await shot("walking")
 	check(app.state.x >= from.x + 2 and app.state.y == from.y, "holding walks on across several tiles")
-	var turn := app.state.x
-	drag(0, start)
+	var far := app.state.x
+	drag(0, start + Vector2.LEFT * turn)
 	await wait(0.6)
-	check(app.state.x < turn, "sliding back turns round without lifting")
+	check(app.state.x < far, "sliding back turns round without lifting")
 	touch(0, start, false)
 	await frames(15)
 	var stop := Vector2i(app.state.x, app.state.y)
