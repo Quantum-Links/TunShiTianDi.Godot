@@ -32,13 +32,26 @@ static func enter_main_menu(app) -> void:
 	enter_original_title(app, true)
 
 
-## 启动页（boot.gd）已播完原版扫描线开场，交接后从徽标定格帧直接淡入副标题并起播前奏，避免重播两遍。
-static func finish_boot_title_scan(app) -> void:
+## 启动页（boot.gd）已播完原版扫描线开场，交接后从徽标定格帧直接淡入副标题并无缝续播前奏，避免重播两遍。
+static func finish_boot_title_scan(app, boot_audio = null) -> void:
 	if app.mode != ScreenMode.TITLE or app.title_clock == null or app.title_clock.data == null:
 		return
 	app.title_clock.frame = 188
 	app.title_accumulator = 0.0
 	app.title_music = SoundRules.TITLE_MUSIC
+	if boot_audio != null and boot_audio.current_music == SoundRules.TITLE_MUSIC:
+		var intro_playing: bool = boot_audio.introduction != null and boot_audio.introduction.playing
+		var loop_playing: bool = boot_audio.looping != null and boot_audio.looping.playing
+		if intro_playing:
+			var pos: float = boot_audio.introduction.get_playback_position()
+			app.audio_player.play(SoundRules.TITLE_MUSIC, pos, false)
+			boot_audio.stop_music()
+			return
+		if loop_playing:
+			var pos: float = boot_audio.looping.get_playback_position()
+			app.audio_player.play(SoundRules.TITLE_MUSIC, pos, true)
+			boot_audio.stop_music()
+			return
 	app.audio_player.restart_track(SoundRules.TITLE_MUSIC)
 
 
