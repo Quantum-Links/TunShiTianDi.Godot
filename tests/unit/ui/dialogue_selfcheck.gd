@@ -172,6 +172,8 @@ func _check_instant_input(app: FakeApp) -> void:
 	DialogueMod.tick_original_reference_dialogue(app, dt, 0x80, 0)
 	_check(finished[0] == 0, "长按不跳过下一页")
 	DialogueMod.tick_original_reference_dialogue(app, dt, 0x40, 0x40)
+	_check(finished[0] == 0, "取消键不翻页")
+	DialogueMod.tick_original_reference_dialogue(app, dt, 0x80, 0x80)
 	_check(finished[0] == 1 and app.audio_player.effect_calls.size() == 2, "瞬间末页保留确认音并立即完成")
 
 	var talk := FieldTalkMod.FieldTalkContinuation.new()
@@ -198,6 +200,9 @@ func _check_instant_input(app: FakeApp) -> void:
 
 
 func _initialize() -> void:
+	GameplaySettings.settings = GameplaySettings.SettingsData.new()
+	GameplaySettings.settings.font_scale_percent = 120
+	GameplaySettings.settings.dialogue_font_scale_percent = 120
 	var db = RomDatabaseScript.load_data()
 	_check(db != null and db.data != null, "RomDatabase.Load()")
 	_check_instant_input(_make_app(db))

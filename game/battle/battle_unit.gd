@@ -3,6 +3,7 @@ extends Node2D
 ## 将领的行走、受击和兵力显示共用同一个节点。队形改变只移动角色，不移动读数列。
 
 @export var name_color := Color8(255, 251, 248)
+@export var active_name_color := Color8(255, 224, 96)
 @export var number_color := Color8(255, 251, 248)
 @onready var body: FieldActor = $Body
 @onready var readout: HudSection = $Readout
@@ -74,14 +75,20 @@ func pose(entry, point: Vector2i, direction: int, gait: int, tint: Color, order:
 
 func show_strength(officer: String, troops: int, filled: int, enemy: bool, ink: Color,
 		name_box: Rect2, points: int, count_box: Rect2, count_points: int,
-		gauge: Rect2i, ratio: float, order: int) -> void:
+		gauge: Rect2i, ratio: float, order: int, active: bool = false) -> void:
 	_strength_drawn = true
 	readout.scale = Vector2.ONE / ratio
 	readout.begin(ratio)
 	var align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT if enemy else HORIZONTAL_ALIGNMENT_RIGHT
-	readout.bind_label(officer, UiSkin.FONT, points, name_box, align, VERTICAL_ALIGNMENT_CENTER, name_color, order)
+	var title_tint := active_name_color if active else name_color
+	readout.bind_label(officer, UiSkin.FONT, points, name_box, align, VERTICAL_ALIGNMENT_CENTER, title_tint, order)
 	readout.bind_label(str(maxi(troops, 0)), UiSkin.FONT, count_points, count_box, align, VERTICAL_ALIGNMENT_CENTER, number_color, order, true)
 	readout.finish()
+	var outline := 2 if GameplaySettings.pixel_font() else maxi(3, roundi(ratio * 1.7))
+	for child in readout.get_children():
+		if child is Label:
+			child.add_theme_color_override(&"font_outline_color", Color(0.03, 0.03, 0.05, 0.98))
+			child.add_theme_constant_override(&"outline_size", outline)
 	if filled <= 0 or gauge.size.x <= 0:
 		bar.hide()
 		return

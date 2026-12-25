@@ -5,8 +5,9 @@ extends RefCounted
 
 const LOGICAL_WIDTH := 256
 const LOGICAL_HEIGHT := 240
-const WINDOWED_WIDTH: int = 1024
-const WINDOWED_HEIGHT: int = 960
+const WINDOWED_WIDTH: int = 1280
+const WINDOWED_HEIGHT: int = 720
+const NTSC_4_3_SIZE := Vector2i(640, 480)
 
 ## 桌面可用 -- --touch-controls 在独立窗口预览手机布局。
 static var touch_enabled := OS.has_feature("android") or "--touch-controls" in OS.get_cmdline_user_args()
@@ -44,6 +45,34 @@ static func restore_mode() -> void:
 		_set_mode(false)
 
 
+## 4:3 拉伸模式将内部画幅固定为 4:3（320×240 逻辑视野）并铺满外部 16:9/宽屏输出，
+## 用于经 HDMI→AV 转换盒接 4:3 CRT 电视时抵消横向压缩。
+static func stretch_4_3_size() -> Vector2i:
+	if GameplaySettings.display_aspect() == GameplaySettings.DisplayAspect.NTSC_4_3:
+		return NTSC_4_3_SIZE
+	return Vector2i.ZERO
+
+
+static func is_stretch_4_3() -> bool:
+	return stretch_4_3_size() != Vector2i.ZERO
+
+
+static func apply_aspect() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null or DisplayServer.get_name() == "headless":
+		return
+	var root := tree.root
+	var target := stretch_4_3_size()
+	if target == Vector2i.ZERO:
+		root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+		root.content_scale_size = Vector2i(LOGICAL_WIDTH, LOGICAL_HEIGHT)
+		root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	else:
+		root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		root.content_scale_size = target
+		root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+
+
 static func _set_mode(fullscreen: bool) -> void:
 	if not fullscreen:
 		var area := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
@@ -74,7 +103,7 @@ static func hud_width(width: int) -> int:
 ## 原始 256×240 画面在窗口中的居中矩形。
 static func frame_rect(screen_width: int, screen_height: int) -> Rect2:
 	var available := Vector2i(screen_width, screen_height)
-	if touch_enabled:
+	if touch_enabled and not is_stretch_4_3():
 		available = play_area(available, safe_margin).size
 	var scale := minf(available.x / float(GameDisplay.LOGICAL_WIDTH),
 		available.y / float(GameDisplay.LOGICAL_HEIGHT))
@@ -85,6 +114,9 @@ static func frame_rect(screen_width: int, screen_height: int) -> Rect2:
 
 ## 窗口切换模式时系统报告的客户区尺寸可能滞后一帧，画面以实际根视口为准。
 static func render_size() -> Vector2i:
+	var target := stretch_4_3_size()
+	if target != Vector2i.ZERO:
+		return target
 	var tree := Engine.get_main_loop() as SceneTree
 	var size := DisplayServer.window_get_size()
 	if tree != null and tree.root != null and DisplayServer.get_name() != "headless":

@@ -4,8 +4,17 @@ extends RefCounted
 
 
 const REWARD_MULTIPLIERS: Array = [1, 0, 2, 4, 8]
+const FONT_SCALE_MIN := 120
+const FONT_SCALE_DEFAULT := 137
+const FONT_SCALE_MAX := 180
+const DIALOGUE_FONT_SCALE_MIN := 120
+const DIALOGUE_FONT_SCALE_DEFAULT := 145
+const DIALOGUE_FONT_SCALE_MAX := 200
 enum PortraitStyle { DEFAULT, FIRST, SECOND }
 enum Language { SIMPLIFIED, TRADITIONAL }
+enum DisplayAspect { AUTO, NTSC_4_3 }
+enum BattleZoom { STANDARD, LARGE, CLOSEUP }
+const BATTLE_ZOOM_FACTORS: Array[float] = [1.0, 1.25, 1.45]
 
 
 class SettingsData extends RefCounted:
@@ -14,9 +23,13 @@ class SettingsData extends RefCounted:
 	var skip_random_encounters: bool = false
 	var no_food_consumption: bool = false
 	var walk_through_walls: bool = false
-	var pixel_font: bool = true
+	var pixel_font: bool = false
 	var portrait_style := PortraitStyle.DEFAULT
 	var language := GameplaySettings.default_language()
+	var display_aspect := DisplayAspect.AUTO
+	var font_scale_percent := FONT_SCALE_DEFAULT
+	var dialogue_font_scale_percent := DIALOGUE_FONT_SCALE_DEFAULT
+	var battle_zoom := BattleZoom.CLOSEUP
 	var crt_filter: bool = false
 	var hd2d_perspective: bool = true
 	var actor_outline: bool = true
@@ -38,6 +51,10 @@ class SettingsData extends RefCounted:
 			"pixelFont": pixel_font,
 			"portraitStyle": portrait_style,
 			"language": language,
+			"displayAspect": display_aspect,
+			"fontScalePercent": font_scale_percent,
+			"dialogueFontScalePercent": dialogue_font_scale_percent,
+			"battleZoom": battle_zoom,
 			"crtFilter": crt_filter,
 			"hd2dPerspective": hd2d_perspective,
 			"actorOutline": actor_outline,
@@ -70,6 +87,19 @@ class SettingsData extends RefCounted:
 		var saved_language = d.get("language")
 		if (saved_language is int or saved_language is float) and int(saved_language) in Language.values():
 			language = int(saved_language) as Language
+		var aspect = d.get("displayAspect")
+		if aspect is int or aspect is float:
+			var aspect_int := int(aspect)
+			display_aspect = DisplayAspect.NTSC_4_3 if aspect_int >= 1 else DisplayAspect.AUTO
+		var fscale = d.get("fontScalePercent")
+		if fscale is int or fscale is float:
+			font_scale_percent = clampi(int(fscale), FONT_SCALE_MIN, FONT_SCALE_MAX)
+		var dfscale = d.get("dialogueFontScalePercent")
+		if dfscale is int or dfscale is float:
+			dialogue_font_scale_percent = clampi(int(dfscale), DIALOGUE_FONT_SCALE_MIN, DIALOGUE_FONT_SCALE_MAX)
+		var bzoom = d.get("battleZoom")
+		if (bzoom is int or bzoom is float) and int(bzoom) in BattleZoom.values():
+			battle_zoom = int(bzoom) as BattleZoom
 		if d.has("crtFilter"):
 			crt_filter = JsonFields.saved_flag(d["crtFilter"])
 		if d.has("hd2dPerspective"):
@@ -161,6 +191,55 @@ static func default_language(locale := TranslationServer.get_locale()) -> Langua
 		if parts.has(region):
 			return Language.TRADITIONAL
 	return Language.SIMPLIFIED
+
+
+static func display_aspect() -> DisplayAspect:
+	return _current().display_aspect
+
+
+static func set_display_aspect(value: int) -> void:
+	var aspect := DisplayAspect.NTSC_4_3 if value >= 1 else DisplayAspect.AUTO
+	_update_settings(func(data): data.display_aspect = aspect)
+
+
+static func font_scale_percent() -> int:
+	return int(_current().font_scale_percent)
+
+
+static func font_scale() -> float:
+	return float(font_scale_percent()) / 100.0
+
+
+static func set_font_scale_percent(percent: int) -> void:
+	var clamped := clampi(percent, FONT_SCALE_MIN, FONT_SCALE_MAX)
+	_update_settings(func(data): data.font_scale_percent = clamped)
+
+
+static func dialogue_font_scale_percent() -> int:
+	return int(_current().dialogue_font_scale_percent)
+
+
+static func dialogue_font_scale() -> float:
+	return float(dialogue_font_scale_percent()) / 100.0
+
+
+static func set_dialogue_font_scale_percent(percent: int) -> void:
+	var clamped := clampi(percent, DIALOGUE_FONT_SCALE_MIN, DIALOGUE_FONT_SCALE_MAX)
+	_update_settings(func(data): data.dialogue_font_scale_percent = clamped)
+
+
+static func battle_zoom() -> BattleZoom:
+	return _current().battle_zoom
+
+
+static func battle_zoom_factor() -> float:
+	var idx := clampi(int(_current().battle_zoom), 0, BATTLE_ZOOM_FACTORS.size() - 1)
+	return BATTLE_ZOOM_FACTORS[idx]
+
+
+static func set_battle_zoom(value: int) -> void:
+	var clamped := clampi(value, 0, BATTLE_ZOOM_FACTORS.size() - 1) as BattleZoom
+	_update_settings(func(data): data.battle_zoom = clamped)
 
 
 static func pixel_font() -> bool:

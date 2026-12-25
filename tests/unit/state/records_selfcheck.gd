@@ -451,9 +451,30 @@ func _run() -> void:
 	_eq(GameDisplay.frame_rect(1024, 960), Rect2(0, 0, 1024, 960), "FrameRect 整数倍放大")
 	_near(GameDisplay.frame_rect(1000, 1000).position.y, 31.25, "FrameRect 居中偏移")
 	_eq(GameDisplay.frame_rect(1000, 1000).size.x, 1000.0, "FrameRect 宽满")
+	_eq(GameplaySettings.display_aspect(), GameplaySettings.DisplayAspect.AUTO, "默认画面比例自动")
+	_eq(GameDisplay.stretch_4_3_size(), Vector2i.ZERO, "自动模式不锁定 4:3 尺寸")
+	GameplaySettings.set_display_aspect(GameplaySettings.DisplayAspect.NTSC_4_3)
+	GameplaySettings.settings = null
+	_eq(GameplaySettings.display_aspect(), GameplaySettings.DisplayAspect.NTSC_4_3, "重载 4:3 NTSC 画面比例")
+	_eq(GameDisplay.render_size(), GameDisplay.NTSC_4_3_SIZE, "4:3 NTSC 渲染尺寸 640×480")
+	_eq(GameTransitions.window_canvas_width(), 320, "4:3 NTSC 逻辑画布宽 320")
+	GameplaySettings.set_display_aspect(GameplaySettings.DisplayAspect.AUTO)
+	GameplaySettings.settings = null
+	_eq(GameplaySettings.display_aspect(), GameplaySettings.DisplayAspect.AUTO, "恢复自动画面比例")
+	_eq(GameplaySettings.font_scale_percent(), 137, "默认菜单缩放 137%")
+	_eq(GameplaySettings.dialogue_font_scale_percent(), 145, "默认对话缩放 145%")
+	GameplaySettings.set_font_scale_percent(133)
+	GameplaySettings.set_dialogue_font_scale_percent(165)
+	GameplaySettings.settings = null
+	_eq(GameplaySettings.font_scale_percent(), 133, "重载菜单字号 133%")
+	_eq(GameplaySettings.dialogue_font_scale_percent(), 165, "重载对话字号 165%")
+	GameplaySettings.set_font_scale_percent(100)
+	_eq(GameplaySettings.font_scale_percent(), 120, "菜单字号不低于 120%")
+	GameplaySettings.set_dialogue_font_scale_percent(120)
 	# 无头 DisplayServer：只做不崩即通过（模式切换是空操作）。
 	GameDisplay.apply_default_fullscreen()
 	GameDisplay.toggle_fullscreen()
+	GameDisplay.apply_aspect()
 	_check(true, "无头模式显示调用不崩溃")
 
 	_eq(TitleRasterRules.REQUIRED_PARAMETER_BYTES, 96, "参数表长度96")

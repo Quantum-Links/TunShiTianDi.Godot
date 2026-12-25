@@ -31,5 +31,11 @@ void fragment() {
 	float side = abs(UV.x - 0.5) * span.x / span.y;
 	float margin = smoothstep(0.08, 0.38, side / (0.68 + slope * 0.72));
 	color *= 1.0 - 0.18 * margin * smoothstep(0.0, 22.0, row);
+	// 轻微收敛草地/林地/丘陵的荧光绿饱和度，令 CRT 与古战场质感更协调。
+	if (terrain <= 2 && snow <= 0.01) {
+		float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+		vec3 earthy = mix(color, vec3(luma) * vec3(1.04, 0.97, 0.88), 0.18);
+		color = mix(color, earthy, smoothstep(-4.0, 10.0, row));
+	}
 	COLOR = vec4(film_color(color * (SKY_LIGHT + sun * face) + glow), 1.0);
 }

@@ -28,6 +28,7 @@ var _down := 0
 var _pulse := 0
 var _unit := 1.0
 var _pad_unit := 1.0
+var _aspect_x := 1.0
 var _restore_touches: Array[int] = []
 
 
@@ -68,11 +69,12 @@ func refresh_controls() -> void:
 
 func _layout() -> void:
 	_clear()
-	var window := get_window().size
+	var physical := get_window().size
+	var window := GameDisplay.render_size() if GameDisplay.is_stretch_4_3() else physical
 	if window.x < 2 or window.y < 2:
 		return
 	var margin := Vector2i.ZERO
-	if OS.has_feature("android"):
+	if OS.has_feature("android") and not GameDisplay.is_stretch_4_3():
 		var safe := DisplayServer.get_display_safe_area().intersection(Rect2i(Vector2i.ZERO, window))
 		if safe.has_area():
 			margin = safe.position.max(window - safe.end).min(window / 4)
@@ -80,6 +82,11 @@ func _layout() -> void:
 	var play := GameDisplay.play_area(window, margin)
 	# 超宽屏的文字不能随宽度无限放大，否则最上和最下两行会超出屏幕。
 	GameDisplay.touch_hud_width = clampi(2 * floori(120.0 * play.size.x / play.size.y), 256, 460)
+	_aspect_x = 1.0
+	if GameDisplay.is_stretch_4_3() and physical.x > 0 and physical.y > 0:
+		var physical_aspect := float(physical.x) / float(physical.y)
+		var virtual_aspect := float(window.x) / float(window.y)
+		_aspect_x = maxf(0.5, physical_aspect / virtual_aspect)
 	if not visible:
 		GameDisplay.touch_pad_right = -GameDisplay.LOGICAL_WIDTH
 		return
@@ -88,30 +95,30 @@ func _layout() -> void:
 
 func _layout_buttons(play: Rect2i, window: Vector2i) -> void:
 	var height := float(play.size.y)
-	var span := minf(play.size.x * 0.17, height * 0.37)
+	var span := minf(play.size.x * _aspect_x * 0.17, height * 0.37)
 	_unit = span / DESIGN
 	_pad_unit = _unit * PAD_SCALE
 	var center_y := play.position.y + height * 0.684
 	# 菜单保留原有行内留白，放大方向盘不挤压装备和物品说明。
 	var inset := span * 0.56
-	var pad_right := play.position.x + inset + PAD_RADIUS * _unit * VISUAL_SCALE
+	var pad_right := play.position.x + (inset + PAD_RADIUS * _unit * VISUAL_SCALE) / _aspect_x
 	GameDisplay.touch_pad_right = ceili(GameDisplay.LOGICAL_WIDTH * 0.5
 			+ (pad_right - window.x * 0.5) * GameDisplay.LOGICAL_HEIGHT / height)
 	# 沿左侧向内放大，底部空间不足时上移，保留按键外圈的触摸余量。
 	var pad_inset := inset + span * (PAD_SCALE - 1.0) * 0.5
-	var pad_center := Vector2(play.position.x + pad_inset, minf(center_y, play.end.y - pad_inset))
+	var pad_center := Vector2(play.position.x + pad_inset / _aspect_x, minf(center_y, play.end.y - pad_inset))
 	_place(_pad, pad_center, _pad_unit)
 	# A 在右上、B 在左下。中心间距大于两键的触摸半径之和，窄屏也保留相同斜度。
 	var anchor := Vector2(play.end.x, center_y)
-	var upper := anchor + Vector2(-0.34, -0.18) * span
-	var lower := anchor + Vector2(-0.80, 0.18) * span
+	var upper := anchor + Vector2(-0.34 / _aspect_x, -0.18) * span
+	var lower := anchor + Vector2(-0.80 / _aspect_x, 0.18) * span
 	var swap := GameplaySettings.swap_touch_ab()
 	_place($Confirm, lower if swap else upper, _unit)
 	_place($Cancel, upper if swap else lower, _unit)
 
 
 func _place(node: Control, center: Vector2, unit: float) -> void:
-	node.scale = Vector2.ONE * (unit * VISUAL_SCALE)
+	node.scale = Vector2(unit * VISUAL_SCALE / _aspect_x, unit * VISUAL_SCALE)
 	node.position = center - node.size * 0.5 * node.scale
 
 
@@ -121,7 +128,8 @@ func _center(node: Control) -> Vector2:
 
 ## 十字键的四个扇区可以一指连续转向。回到中心或离开按键区即停。
 func _hit(point: Vector2, previous: int = NONE) -> int:
-	var offset := (point - _center(_pad)) / _pad_unit
+	var raw := point - _center(_pad)
+	var offset := Vector2(raw.x * _aspect_x, raw.y) / _pad_unit
 	var radius := offset.length()
 	var reach := PAD_RADIUS * (1.30 if previous >= 0 and previous < A else 1.12)
 	if radius <= reach:
@@ -131,7 +139,8 @@ func _hit(point: Vector2, previous: int = NONE) -> int:
 			return 1 if offset.x > 0.0 else 3
 		return 2 if offset.y > 0.0 else 0
 	for button in [A, B]:
-		if point.distance_to(_center(_keys[button])) <= KEY_RADIUS * 1.22 * _unit:
+		var delta := point - _center(_keys[button])
+		if Vector2(delta.x * _aspect_x, delta.y).length() <= KEY_RADIUS * 1.22 * _unit:
 			return button
 	return NONE
 
@@ -168,7 +177,8 @@ func _input(event: InputEvent) -> void:
 
 func _press(id: int, point: Vector2) -> void:
 	var key := _hit(point)
-	if key != NONE or point.distance_to(_center(_pad)) < PAD_RADIUS * _pad_unit:
+	var delta := point - _center(_pad)
+	if key != NONE or Vector2(delta.x * _aspect_x, delta.y).length() < PAD_RADIUS * _pad_unit:
 		_change(id, key)
 
 

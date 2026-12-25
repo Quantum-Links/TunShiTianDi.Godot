@@ -75,7 +75,10 @@ func show_panorama(kind: int, panorama: Texture2D, width: int, pad: Vector2i, or
 	has_backdrop = true
 	terrain_image.z_index = order
 	terrain_image.position = Vector2(width * 0.5 - (width * 0.5 + pad.x) * art_factor, 0)
-	if GameDisplay.touch_enabled:
+	if art_factor > 1.0:
+		# 战斗镜头放大时保持上方树林/城墙地平线构图，同时把战场拉近。
+		terrain_image.position.y = minf(0.0, -pad.y * art_factor - (art_factor - 1.0) * 14.0)
+	elif GameDisplay.touch_enabled:
 		terrain_image.position.y = 120.0 - (120.0 + pad.y) * art_factor
 	terrain_image.scale = Vector2.ONE * (art_factor / StitchedMap.DETAIL)
 	terrain_image.show()
@@ -90,7 +93,7 @@ func contact(center: Vector2, fallen := false) -> void:
 func begin(origin: Vector2, ratio: float, width: int) -> void:
 	position = origin
 	scale = Vector2.ONE * ratio
-	art_factor = GameDisplay.art_scale(ratio) / ratio
+	art_factor = (GameDisplay.art_scale(ratio) / ratio) * GameplaySettings.battle_zoom_factor()
 	art_anchor = Vector2(width * 0.5, 0.0)
 	has_backdrop = false
 	used_sprites = 0

@@ -7,6 +7,7 @@ var stages := []
 var stage := 0
 var elapsed := 0.0
 var pending := false
+var _boot_audio: GameAudio = null
 
 
 func _ready() -> void:
@@ -23,6 +24,11 @@ func _ready() -> void:
 	_fit()
 	get_viewport().size_changed.connect(_fit)
 	await RenderingServer.frame_post_draw
+	if not ("--hd2d-tour" in OS.get_cmdline_user_args() or "--hd2d-tour" in OS.get_cmdline_args()):
+		GameplaySettings.apply_volume()
+		_boot_audio = GameAudio.new()
+		add_child(_boot_audio)
+		_boot_audio.restart_track(SoundRules.TITLE_MUSIC)
 	pending = ResourceLoader.load_threaded_request(MAIN, "PackedScene") == OK
 	if not pending:
 		get_tree().call_deferred("change_scene_to_file", MAIN)
@@ -74,12 +80,16 @@ func _process(delta: float) -> void:
 	app.process_mode = Node.PROCESS_MODE_DISABLED
 	tree.root.add_child(app)
 	tree.current_scene = app
-	if app.database != null and app.records_active:
+	if app.database != null and (app.records_active or app.mode == ScreenMode.TITLE):
 		for index in app.warmup_count():
 			await tree.process_frame
 			app.warm_scene(index)
 		await tree.process_frame
 		app.finish_warmup()
+	if app.mode == ScreenMode.TITLE:
+		GameOpening.finish_boot_title_scan(app, _boot_audio)
+	elif _boot_audio != null:
+		_boot_audio.stop_music()
 	app.process_mode = Node.PROCESS_MODE_INHERIT
 	app.late_update()
 	await RenderingServer.frame_post_draw
@@ -87,5 +97,7 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	if _boot_audio != null:
+		_boot_audio.stop_music()
 	if pending:
 		ResourceLoader.load_threaded_get(MAIN)

@@ -32,15 +32,15 @@ static func wrap_chinese(body: String, columns: int) -> Array[String]:
 			for i in range(columns, 0, -1):
 				var prev := rest[i - 1]
 				var next := rest[i]
-				if "“‘（《【".contains(prev) or "，。！？、：；”’）》】…".contains(next):
+				if "“‘「『（《【".contains(prev) or "，。！？、：；”’」』）》】…".contains(next):
 					continue
-				if prev.is_valid_int() and (next.is_valid_int() or "金点级名个万".contains(next)):
+				if prev.is_valid_int() and (next.is_valid_int() or "金点级名个万點級個萬".contains(next)):
 					continue
 				if split_at == 0:
 					split_at = i
 				if i * 2 < columns:
 					break
-				if "，。！？：；、”".contains(prev):
+				if "，。！？：；、”」』".contains(prev):
 					split_at = i
 					break
 			if split_at == 0:

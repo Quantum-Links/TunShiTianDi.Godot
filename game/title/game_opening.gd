@@ -27,14 +27,36 @@ static func enter_original_title(app, first_boot: bool) -> void:
 	app.mode = ScreenMode.TITLE
 
 
-## 首次进入和从游戏返回都直接选择新游戏或存档。
+## 首次进入先播原版 FC 标题画面与 music_22 前奏，按键后进入选档。
 static func enter_main_menu(app) -> void:
 	enter_original_title(app, true)
-	app.show_records()
+
+
+## 启动页（boot.gd）已播完原版扫描线开场，交接后从徽标定格帧直接淡入副标题并无缝续播前奏，避免重播两遍。
+static func finish_boot_title_scan(app, boot_audio = null) -> void:
+	if app.mode != ScreenMode.TITLE or app.title_clock == null or app.title_clock.data == null:
+		return
+	app.title_clock.frame = 188
+	app.title_accumulator = 0.0
+	app.title_music = SoundRules.TITLE_MUSIC
+	if boot_audio != null and boot_audio.current_music == SoundRules.TITLE_MUSIC:
+		var intro_playing: bool = boot_audio.introduction != null and boot_audio.introduction.playing
+		var loop_playing: bool = boot_audio.looping != null and boot_audio.looping.playing
+		if intro_playing:
+			var pos: float = boot_audio.introduction.get_playback_position()
+			app.audio_player.play(SoundRules.TITLE_MUSIC, pos, false)
+			boot_audio.stop_music()
+			return
+		if loop_playing:
+			var pos: float = boot_audio.looping.get_playback_position()
+			app.audio_player.play(SoundRules.TITLE_MUSIC, pos, true)
+			boot_audio.stop_music()
+			return
+	app.audio_player.restart_track(SoundRules.TITLE_MUSIC)
 
 
 static func restart_title(app) -> void:
-	enter_main_menu(app)
+	enter_original_title(app, false)
 
 
 ## 从行军菜单回到主界面，不写入存档。

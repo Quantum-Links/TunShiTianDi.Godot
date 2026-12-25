@@ -15,6 +15,41 @@ const SECOND_PORTRAITS := {
 	136: "Portraits/portrait_second_0386fb930922",
 	204: "Portraits/portrait_second_cc3d07c40dc4",
 }
+# 平民与通用 NPC 复古像素头像（CRT 版统一对话头像布局）
+const NPC_PORTRAITS := {
+	0x01: "Portraits/Npc/npc_guard_grey",
+	0x02: "Portraits/Npc/npc_guard_grey",
+	0x03: "Portraits/Npc/npc_guard_grey",
+	0x04: "Portraits/Npc/npc_guard_red",
+	0x05: "Portraits/Npc/npc_guard_grey",
+	0x55: "Portraits/portrait_second_e3b6b53cf536",
+	0x56: "Portraits/portrait_second_e3b6b53cf536",
+	0xB3: "Portraits/Npc/npc_farmer",
+	0xB4: "Portraits/Npc/npc_guard_grey",
+	0xD9: "Portraits/Npc/npc_merchant",
+	0xDA: "Portraits/Npc/npc_shopkeeper",
+	0xDB: "Portraits/Npc/npc_elder",
+	0xDC: "Portraits/Npc/npc_official",
+	0xDD: "Portraits/Npc/npc_official",
+	0xDE: "Portraits/Npc/npc_elder",
+	0xDF: "Portraits/Npc/npc_farmer",
+	0xE0: "Portraits/Npc/npc_grandma",
+	0xE1: "Portraits/Npc/npc_girl",
+	0xE2: "Portraits/Npc/npc_guard_red",
+	0xE3: "Portraits/Npc/npc_boy",
+	0xE4: "Portraits/Npc/npc_boy",
+	0xE5: "Portraits/Npc/npc_woman",
+	0xE6: "Portraits/Npc/npc_woman",
+	0xE7: "Portraits/Npc/npc_mother",
+	0xE8: "Portraits/Npc/npc_mother",
+	0xE9: "Portraits/Npc/npc_taoqian",
+	0xEA: "Portraits/Npc/npc_emperor",
+	0xEB: "Portraits/Npc/npc_horse",
+	0xEC: "Portraits/Npc/npc_tiger",
+	0xED: "Portraits/Npc/npc_elder",
+	0xEE: "Portraits/Npc/npc_guard_red",
+	0xEF: "Portraits/Npc/npc_guard_grey",
+}
 
 class Entry:
 	var id: int = 0
@@ -225,6 +260,10 @@ func portrait(id: int) -> PixelImage:
 		return load_data(_host.portrait, 48, 48)
 	if id < 0 or id >= CHARACTER_COUNT:
 		return null
+	if NPC_PORTRAITS.has(id):
+		if portraits[id] == null:
+			portraits[id] = load_data(NPC_PORTRAITS[id], 48, 48)
+		return portraits[id]
 	var character = database.character(id)
 	if character == null or not character.has_portrait:
 		return null
@@ -242,6 +281,10 @@ func full_size_portrait(id: int) -> PixelImage:
 		return portrait(id)
 	if id < 0 or id >= CHARACTER_COUNT:
 		return null
+	if NPC_PORTRAITS.has(id):
+		if full_size_portraits[id] == null:
+			full_size_portraits[id] = load_data(NPC_PORTRAITS[id] + "_native", 96, 96)
+		return full_size_portraits[id]
 	var character = database.character(id)
 	if character == null or not character.has_portrait:
 		return null

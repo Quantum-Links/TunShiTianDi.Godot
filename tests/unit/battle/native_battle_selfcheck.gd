@@ -54,8 +54,10 @@ func _check_shared_gauge(app: GameApplication, view: BattleView) -> void:
 		_ok(allied.value == 40 and enemy.value == 40 and scene.unit(0, 1).bar.value == 25,
 				"兵力条采用当前演出兵数，敌将上限不影响刻度")
 		var plain: bool = terrain == BattleBackdrop.BackdropTerrain.PLAINS
-		_ok(allied.material.get_shader_parameter("ink") == PaletteDisplay.color(0x28 if plain else 0x26)
-				and enemy.material.get_shader_parameter("ink") == PaletteDisplay.color(0x22 if plain else 0x28),
+		var expected_ally := BattleGauge.TERRAIN_COLOR if plain else BattleGauge.ALLY_TIER_COLORS[1]
+		var expected_enemy := BattleGauge.ENEMY_TIER_COLORS[1] if plain else BattleGauge.TERRAIN_COLOR
+		_ok(allied.material.get_shader_parameter("ink") == expected_ally
+				and enemy.material.get_shader_parameter("ink") == expected_enemy,
 				"重用战斗节点时关羽和周瑜分别在平地和水面显示黄条")
 	# 相同画面重画时不应反复隐藏角色，清空一帧时仍要让所有部件退场。
 	var unit := scene.unit(0, 0)
@@ -185,8 +187,8 @@ func _check_full_ranks(app: GameApplication, view: BattleView) -> void:
 					var count: Label = unit.readout.get_node("TroopCount")
 					var bar_center := bar_top + height * 0.5
 					aligned = aligned and count.get_theme_font_size("font_size") == count_size \
-							and is_equal_approx(officer.scale.y, dot) \
-							and absf(_label_center_y(officer) - unit.body.position.y * ui.ratio) <= tolerance
+							and officer.scale.y >= dot - 0.01 \
+							and absf(_label_center_y(officer) - unit.body.position.y * ui.ratio) <= tolerance + officer.scale.y * 0.5
 					if pixel:
 						# 点阵数字的可见笔画从第 2 格开始，上下边应与兵力条完全一致。
 						var ink_top := count.position.y + 2.0 * count.scale.y

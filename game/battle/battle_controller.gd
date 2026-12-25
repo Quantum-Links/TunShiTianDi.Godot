@@ -1504,7 +1504,7 @@ func tick_reference_message(delta_time: float, confirm: bool, cancel: bool,
 			and (not instant_text or text_time >= automatic_message_duration or confirm or cancel)) \
 		or (reference_final_wait == DialogueWaitRules.DialogueWait.FRESH_AB and (fresh_buttons & DialogueWaitRules.AB_MASK) != 0) \
 		or (reference_final_wait == DialogueWaitRules.DialogueWait.FRESH_FIELD_BUTTON and (fresh_buttons & DialogueWaitRules.FIELD_MASK) != 0) \
-		or (reference_final_wait == DialogueWaitRules.DialogueWait.LEGACY and (confirm or cancel))
+		or (reference_final_wait == DialogueWaitRules.DialogueWait.LEGACY and confirm)
 	if accepted:
 		complete_reference_message()
 	return true

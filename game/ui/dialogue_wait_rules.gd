@@ -11,8 +11,8 @@ enum DialogueWait {
 	AUTOMATIC,
 }
 
-const FIELD_MASK := 0xCF
-const AB_MASK := 0xC0
+const FIELD_MASK := 0x80
+const AB_MASK := 0x80
 const CONFIRMATION_FRAMES := 10
 const CONFIRMATION_EFFECT := 0x0A
 

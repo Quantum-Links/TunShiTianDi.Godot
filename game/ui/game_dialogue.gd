@@ -13,6 +13,32 @@ const GameStateScript := preload("res://game/state/game_state.gd")
 
 enum ScreenMode { TITLE, WORLD, MENU, DIALOGUE, WAITING, BATTLE, STATISTICS, TRANSITION, ENDING, OPENING }
 
+const GENERIC_NPC_NAMES := {
+	0xD9: "店主",
+	0xDA: "掌柜",
+	0xDB: "老翁",
+	0xDC: "记录官",
+	0xDD: "文士",
+	0xDE: "老翁",
+	0xDF: "村民",
+	0xE0: "老婆婆",
+	0xE1: "姑娘",
+	0xE2: "士兵",
+	0xE3: "书童",
+	0xE4: "书童",
+	0xE5: "女村民",
+	0xE6: "女村民",
+	0xE7: "夫人",
+	0xE8: "刘母",
+	0xE9: "陶谦",
+	0xEA: "汉献帝",
+	0xEB: "名马",
+	0xEC: "老虎",
+	0xED: "陈珪",
+	0xEE: "传令兵",
+	0xEF: "军士",
+}
+
 static var _developer_token_regex: RegEx = null
 
 static func _developer_token() -> RegEx:
@@ -631,8 +657,11 @@ static func say(app, text, speaker: int, completed: Callable, opening_narration:
 	app.field_dialogue_delay_accumulator = 0.0
 	var name = null
 	if speaker >= 0:
-		var character = app.database.character(speaker)
-		name = null if character == null else character.name
+		if GENERIC_NPC_NAMES.has(speaker):
+			name = GENERIC_NPC_NAMES[speaker]
+		else:
+			var character = app.database.character(speaker)
+			name = null if character == null else character.name
 	if name != null and name.begins_with("通用 NPC"):
 		name = null
 	var portrait: bool = not opening_narration and speaker >= 0 and app.art.character_portrait(speaker) != null
