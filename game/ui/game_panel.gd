@@ -5,6 +5,7 @@ extends Control
 var _metrics: Dictionary = {}
 var _ratio: float = 0.0
 var _pixel_font := false
+var _language := GameplaySettings.Language.SIMPLIFIED
 
 
 func _ready() -> void:
@@ -18,26 +19,31 @@ func remember(node: Control) -> void:
 	var box := Rect2(node.position, node.size)
 	var points := 0
 	var alignment := Vector2.ZERO
+	var source := ""
 	if node is Label:
+		source = node.text
 		points = node.get_theme_font_size(&"font_size")
 		if node.custom_minimum_size.y > 0:
 			box.size.y = node.custom_minimum_size.y
 		alignment = Vector2(node.horizontal_alignment, node.vertical_alignment) * 0.5
-	_metrics[node] = [box, points, alignment]
+	_metrics[node] = [box, points, alignment, source]
 
 
 func fit(ratio: float) -> void:
 	var pixel := GameplaySettings.pixel_font()
-	if is_equal_approx(ratio, _ratio) and _pixel_font == pixel:
+	var language := GameplaySettings.language()
+	if is_equal_approx(ratio, _ratio) and _pixel_font == pixel and _language == language:
 		return
 	_ratio = ratio
 	_pixel_font = pixel
+	_language = language
 	for child in _metrics:
 		var metrics: Array = _metrics[child]
 		var box: Rect2 = metrics[0]
 		var points: int = metrics[1]
 		var origin := box.position * ratio
 		if child is Label:
+			child.text = DisplayText.localize(metrics[3])
 			if pixel:
 				PixelUiFont.layout(child, child.text, box, ratio, points * ratio, metrics[2])
 				continue

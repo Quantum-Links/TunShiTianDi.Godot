@@ -69,7 +69,8 @@ func _run() -> void:
 	var toggle := ["关闭", "开启"]
 	var rewards := ["0倍", "1倍", "2倍", "4倍", "8倍"]
 	await _enter(titles[0])
-	_check(panel.entries.size() == (5 if GameDisplay.touch_enabled else 4), "common options")
+	_check(panel.entries.size() == (6 if GameDisplay.touch_enabled else 5), "common options")
+	_check(panel.entries.back().caption == "语言", "language option last")
 	await _cycle(["文字速度", "音量", "背景音乐", "按键记忆"],
 			[["正常", "瞬间"], ["0%", "25%", "50%", "75%", "100%"], ["FC版", "增强版"], toggle], [0, 3, 0, 0])
 	await _press("fc_confirm")

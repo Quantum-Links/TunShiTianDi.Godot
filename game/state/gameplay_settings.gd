@@ -5,6 +5,7 @@ extends RefCounted
 
 const REWARD_MULTIPLIERS: Array = [1, 0, 2, 4, 8]
 enum PortraitStyle { DEFAULT, FIRST, SECOND }
+enum Language { SIMPLIFIED, TRADITIONAL }
 
 
 class SettingsData extends RefCounted:
@@ -15,6 +16,7 @@ class SettingsData extends RefCounted:
 	var walk_through_walls: bool = false
 	var pixel_font: bool = true
 	var portrait_style := PortraitStyle.DEFAULT
+	var language := GameplaySettings.default_language()
 	var crt_filter: bool = false
 	var hd2d_perspective: bool = true
 	var actor_outline: bool = true
@@ -35,6 +37,7 @@ class SettingsData extends RefCounted:
 			"walkThroughWalls": walk_through_walls,
 			"pixelFont": pixel_font,
 			"portraitStyle": portrait_style,
+			"language": language,
 			"crtFilter": crt_filter,
 			"hd2dPerspective": hd2d_perspective,
 			"actorOutline": actor_outline,
@@ -64,6 +67,9 @@ class SettingsData extends RefCounted:
 		var style = d.get("portraitStyle")
 		if (style is int or style is float) and int(style) in PortraitStyle.values():
 			portrait_style = int(style) as PortraitStyle
+		var saved_language = d.get("language")
+		if (saved_language is int or saved_language is float) and int(saved_language) in Language.values():
+			language = int(saved_language) as Language
 		if d.has("crtFilter"):
 			crt_filter = JsonFields.saved_flag(d["crtFilter"])
 		if d.has("hd2dPerspective"):
@@ -136,6 +142,25 @@ static func portrait_style() -> PortraitStyle:
 
 static func set_portrait_style(value: int) -> void:
 	_update_settings(func(data): data.portrait_style = value as PortraitStyle)
+
+
+static func language() -> Language:
+	return _current().language
+
+
+static func set_language(value: int) -> void:
+	_update_settings(func(data): data.language = value as Language)
+
+
+## 设置菜单要进游戏后才打得开，标题和开场先按系统语言决定。台湾、香港、澳门用繁体。
+static func default_language(locale := TranslationServer.get_locale()) -> Language:
+	var parts := locale.replace("-", "_").split("_")
+	if parts[0] != "zh" or parts.has("Hans"):
+		return Language.SIMPLIFIED
+	for region in ["Hant", "TW", "HK", "MO"]:
+		if parts.has(region):
+			return Language.TRADITIONAL
+	return Language.SIMPLIFIED
 
 
 static func pixel_font() -> bool:

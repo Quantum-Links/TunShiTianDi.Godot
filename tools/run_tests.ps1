@@ -23,7 +23,8 @@ function Start-GodotSelfCheck([string]$path, [string]$profile) {
     $info = [Diagnostics.ProcessStartInfo]::new()
     $info.FileName = $engine
     $info.WorkingDirectory = $project
-    $info.Arguments = '--headless --path . -s "res://' + $path + '"'
+    # 默认语言跟随系统。自检比对的是简体原文，这里固定用简体。
+    $info.Arguments = '--headless --language zh_CN --path . -s "res://' + $path + '"'
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $info.EnvironmentVariables['APPDATA'] = $profile

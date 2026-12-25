@@ -18,6 +18,7 @@ var _font_offsets := {}
 var _ratio := 1.0
 var _pixel_font := false
 ## 逐字显示时用整页最宽一行确定点阵，标题和正文分别排版。
+## 不为空时，整页已由调用方转成显示语言，正文不再转换。
 var dialogue_page := ""
 
 
@@ -122,6 +123,8 @@ func adjusted(node: Control, bounds: Rect2) -> Rect2:
 func bind_label(caption: String, font: Font, points: int, bounds: Rect2, horizontal: HorizontalAlignment,
 		vertical: VerticalAlignment,
 		ink: Color, order: int, fit_digits := false) -> void:
+	if dialogue_page.is_empty():
+		caption = DisplayText.localize(caption)
 	var node := acquire("Label", order) as Label
 	# 开窗时只有透明度在变，沿用同一份字形、字号和像素位置。
 	if node.modulate != ink:

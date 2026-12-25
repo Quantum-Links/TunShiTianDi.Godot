@@ -66,11 +66,11 @@ static func _reward(label: String, getter: Callable, setter: Callable) -> Option
 
 
 static func show(app, selection := 0) -> void:
-	var common := "文字、音量、音乐、按键记忆"
+	var common := "文字、音量、音乐、按键记忆、语言"
 	var display := "字体、头像、描边、CRT、HD-2D"
 	var mapping := "键盘、手柄"
 	if GameDisplay.touch_enabled:
-		common = "文字、音量、音乐、按键记忆、虚拟键"
+		common = "文字、音量、音乐、按键记忆、虚拟键、语言"
 		mapping += "、触屏按键"
 	if GameDisplay.can_toggle_fullscreen():
 		display += "、全屏"
@@ -110,6 +110,7 @@ static func _show_common(app) -> void:
 		virtual_keys.read_index = GameplaySettings.virtual_buttons
 		virtual_keys.hint = "关闭后双指轻点屏幕即可恢复"
 		entries.append(virtual_keys)
+	entries.append(Option.new("语言", ["简体中文", "繁體中文"], GameplaySettings.language(), GameplaySettings.set_language))
 	_show_group(app, entries)
 
 

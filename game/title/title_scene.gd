@@ -11,6 +11,7 @@ var _scans: Array[Sprite2D] = []
 var _portrait_positions: Array[Vector2] = []
 var _last_size := Vector2i.ZERO
 var _pixel_font := false
+var _language := GameplaySettings.Language.SIMPLIFIED
 
 
 func _ready() -> void:
@@ -25,8 +26,10 @@ func present(view: TitleView, frame: int, subframe: float) -> void:
 	show()
 	var size := GameDisplay.render_size()
 	var pixel := GameplaySettings.pixel_font()
-	if _last_size != size or _pixel_font != pixel:
+	var language := GameplaySettings.language()
+	if _last_size != size or _pixel_font != pixel or _language != language:
 		_pixel_font = pixel
+		_language = language
 		_last_size = size
 		var area := GameDisplay.frame_rect(size.x, size.y)
 		position = area.position
@@ -139,11 +142,13 @@ func _layout_page(view: TitleView, page: int) -> void:
 	_rows.clear()
 	var used := 0
 	var ratio: float = $Art.scale.x
-	for row in view.data.text_rows:
-		if row.page != page:
-			continue
+	var rows: Array = view.data.text_rows.filter(func(row): return row.page == page)
+	var lines := _page_lines(view, rows)
+	for index in rows.size():
+		var row = rows[index]
 		var letters := []
-		for glyph in row.glyphs:
+		for column in row.glyphs.size():
+			var glyph = row.glyphs[column]
 			if glyph.space:
 				continue
 			if used == _glyphs.size():
@@ -154,7 +159,7 @@ func _layout_page(view: TitleView, page: int) -> void:
 				_glyphs.append(label)
 			var label := _glyphs[used]
 			used += 1
-			label.text = String.chr(view._art.database.reference_character(glyph.code))
+			label.text = lines[index][column]
 			if _pixel_font:
 				PixelUiFont.layout(label, label.text, Rect2(glyph.x, glyph.y, 16, 16), ratio,
 						UiSkin.BODY_SIZE * ratio, Vector2(0.5, 0.5))
@@ -167,6 +172,17 @@ func _layout_page(view: TitleView, page: int) -> void:
 		_rows.append({"source":row, "letters":letters, "fade":ScreenFade.new(row.fade_frame, 20, false)})
 	for i in range(used, _glyphs.size()):
 		_glyphs[i].hide()
+
+
+## 每个字各有一个 Label，转换时要合回整页，才看得到上下文。
+static func _page_lines(view: TitleView, rows: Array) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for row in rows:
+		var line := ""
+		for glyph in row.glyphs:
+			line += " " if glyph.space else String.chr(view._art.database.reference_character(glyph.code))
+		lines.append(line)
+	return DisplayText.localize("\n".join(lines)).split("\n")
 
 
 static func _shade(brightness: float) -> Color:
