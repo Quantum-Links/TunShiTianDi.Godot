@@ -104,8 +104,9 @@ static func _show_common(app) -> void:
 		_toggle("按键记忆", GameplaySettings.input_memory(), GameplaySettings.set_input_memory),
 	]
 	if GameDisplay.touch_enabled:
-		var virtual_keys := _toggle("虚拟按键", GameplaySettings.virtual_buttons(), func(enabled: bool):
-			GameplaySettings.set_virtual_buttons(enabled)
+		var virtual_keys := Option.new("虚拟按键", ["关闭", "自动", "开启"],
+				GameplaySettings.virtual_buttons(), func(i: int):
+			GameplaySettings.set_virtual_buttons(i)
 			app.touch_controls.refresh_controls())
 		virtual_keys.read_index = GameplaySettings.virtual_buttons
 		virtual_keys.hint = "关闭后双指轻点屏幕即可恢复"
