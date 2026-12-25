@@ -102,7 +102,7 @@ func _run() -> void:
 	else:
 		Input.joy_connection_changed.emit(PAD, true)
 	await frames(3)
-	check(controls.visible == touch, "connection leaves virtual keys unchanged")
+	check(controls.visible == touch, "connection without gamepad input leaves virtual keys unchanged")
 	check(not Input.is_action_pressed("move_up") and controls._down == 0, "finger release after connect")
 	check(not app.title_scene.visible and app.records_active, "changing input keeps the main menu")
 	if touch:
@@ -112,6 +112,7 @@ func _run() -> void:
 	await frames(3)
 	await tap(JOY_BUTTON_A)
 	await frames(5)
+	check(not controls.visible, "real gamepad button hides virtual controls in auto mode")
 	check(app.mode == ScreenMode.OPENING, "one A starts new game")
 	app.start_village_preview()
 	await frames(15)
@@ -130,11 +131,17 @@ func _run() -> void:
 		await tap(JOY_BUTTON_B)
 		check(app.mode == ScreenMode.WORLD, "B returns")
 	Input.joy_connection_changed.emit(PAD + 1, true)
+	var second_press := InputEventJoypadButton.new()
+	second_press.device = PAD + 1
+	second_press.button_index = JOY_BUTTON_LEFT_SHOULDER
+	second_press.pressed = true
+	Input.parse_input_event(second_press)
+	Input.flush_buffered_events()
 	Input.joy_connection_changed.emit(PAD, false)
-	check(controls.visible == touch, "second pad still present")
+	check(not controls.visible, "second active pad keeps virtual controls hidden")
 	Input.joy_connection_changed.emit(PAD + 1, false)
 	await frames(2)
-	check(controls.visible == touch, "unplug last pad")
+	check(controls.visible == touch, "unplug last active pad restores virtual controls")
 	check(GameDisplay.hud_width(500) == original, "restore layout")
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_X

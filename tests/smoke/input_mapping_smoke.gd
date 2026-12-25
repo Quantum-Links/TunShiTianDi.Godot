@@ -101,16 +101,23 @@ func touch_test() -> void:
 	await tap(KEY_J)
 	check(app.menu.title == "常用设置", "进入常用设置")
 	await tap(KEY_UP)
+	await tap(KEY_UP)
 	await shot("virtual")
 	check(app.menu.entries[app.menu.selection].caption == "虚拟按键", "虚拟按键设置")
-	finger(0, true, pad._center(a))
-	await frames()
-	finger(0, false, pad._center(a))
-	await frames()
+	var option: FieldSettings.Option = app.menu.entries[app.menu.selection]
+	check(option.value_text == "自动" and GameplaySettings.virtual_buttons() == GameplaySettings.VirtualButtons.AUTO,
+			"默认自动模式")
+	# 自动 -> 开启 -> 关闭，第二次触屏按 A 切到关闭并释放按住的 A。
+	for _step in 2:
+		finger(0, true, pad._center(a))
+		await frames()
+		finger(0, false, pad._center(a))
+		await frames()
 	check(not pad.visible and not Input.is_action_pressed("fc_confirm"), "关闭虚拟键释放按住的 A")
 	GameplaySettings.settings = null
 	pad.refresh_controls()
-	check(not pad.visible and not GameplaySettings.virtual_buttons(), "重新加载后保持关闭")
+	check(not pad.visible and GameplaySettings.virtual_buttons() == GameplaySettings.VirtualButtons.OFF,
+			"重新加载后保持关闭")
 	Input.joy_connection_changed.emit(PAD, true)
 	Input.joy_connection_changed.emit(PAD, false)
 	check(not pad.visible, "断开手柄不会覆盖手动关闭")
@@ -120,15 +127,33 @@ func touch_test() -> void:
 	finger(0, false, Vector2(320, 100))
 	finger(1, false, Vector2(420, 100))
 	await frames()
-	check(pad.visible and pad._down == 0 and GameplaySettings.virtual_buttons(), "双指恢复且没有残留输入")
-	var option: FieldSettings.Option = app.menu.entries[app.menu.selection]
+	check(pad.visible and pad._down == 0 and GameplaySettings.virtual_buttons() == GameplaySettings.VirtualButtons.ON,
+			"双指恢复且没有残留输入")
 	check(option.value_text == "开启" and option.can_adjust(-1) and not option.can_adjust(1), "恢复后开关和箭头同步")
 	await tap(KEY_LEFT)
-	check(not pad.visible and option.value_text == "关闭", "恢复后仍可按左关闭")
+	check(pad.visible and option.value_text == "自动", "按左切回自动")
+	await tap(KEY_LEFT)
+	check(not pad.visible and option.value_text == "关闭", "再按左关闭")
 	await tap(KEY_RIGHT)
-	check(pad.visible and option.value_text == "开启", "按右重新开启")
+	check(pad.visible and option.value_text == "自动", "按右切回自动")
+	var pad_press := InputEventJoypadButton.new()
+	pad_press.device = PAD
+	pad_press.button_index = JOY_BUTTON_LEFT_SHOULDER
+	pad_press.pressed = true
+	Input.parse_input_event(pad_press)
+	Input.flush_buffered_events()
+	await frames()
+	check(not pad.visible, "自动模式收到手柄按键后自动隐藏")
+	Input.joy_connection_changed.emit(PAD, false)
+	await frames()
+	check(pad.visible, "自动模式断开手柄后自动恢复")
+	await tap(KEY_RIGHT)
+	check(pad.visible and option.value_text == "开启", "按右切到常开")
 	Input.joy_connection_changed.emit(PAD, true)
-	check(pad.visible, "连接手柄保持虚拟按键开启")
+	Input.parse_input_event(pad_press)
+	Input.flush_buffered_events()
+	await frames()
+	check(pad.visible, "常开模式收到手柄按键仍保持虚拟按键开启")
 	Input.joy_connection_changed.emit(PAD, false)
 	check(pad.visible, "拔掉手柄保持虚拟按键开启")
 	await tap(KEY_X)
