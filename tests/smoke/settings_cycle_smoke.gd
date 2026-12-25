@@ -96,8 +96,8 @@ func _run() -> void:
 	_check(not app.crt_layer.visible and not GameplaySettings.crt_filter(), "CRT starts disabled")
 	await _cycle(["字体风格"], [["黑体", "像素"]], [0])
 	for spec in [
-		[1, "菜单大小", GameplaySettings.font_scale_percent, 137],
-		[2, "对话大小", GameplaySettings.dialogue_font_scale_percent, 160],
+		[1, "菜单缩放", GameplaySettings.font_scale_percent, 137],
+		[2, "对话缩放", GameplaySettings.dialogue_font_scale_percent, 145],
 	]:
 		await _press("move_down")
 		var opt: FieldSettings.Option = panel.entries[spec[0]]
@@ -114,7 +114,7 @@ func _run() -> void:
 	_check(GameplaySettings.battle_zoom() == GameplaySettings.BattleZoom.CLOSEUP, "restore battle zoom")
 	_check(GameplaySettings.hd2d_perspective(), "restore perspective")
 	_check(GameplaySettings.display_aspect() == GameplaySettings.DisplayAspect.AUTO, "restore display aspect")
-	_check(GameplaySettings.font_scale_percent() == 137 and GameplaySettings.dialogue_font_scale_percent() == 160, "restore font sizes")
+	_check(GameplaySettings.font_scale_percent() == 137 and GameplaySettings.dialogue_font_scale_percent() == 145, "restore font sizes")
 	_check(GameplaySettings.actor_outline() and not app.crt_layer.visible, "restore outline and CRT")
 	_check(panel.entries.size() == (10 if GameDisplay.can_toggle_fullscreen() else 9), "platform display options")
 	if GameDisplay.can_toggle_fullscreen():

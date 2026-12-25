@@ -67,7 +67,7 @@ static func _reward(label: String, getter: Callable, setter: Callable) -> Option
 
 static func show(app, selection := 0) -> void:
 	var common := "文字、音量、音乐、按键记忆、语言"
-	var display := "字体、大小、头像、缩放、比例"
+	var display := "字体、缩放、头像、比例"
 	var mapping := "键盘、手柄"
 	if GameDisplay.touch_enabled:
 		common = "文字、音量、音乐、按键记忆、虚拟键、语言"
@@ -132,9 +132,9 @@ static func _show_display(app) -> void:
 	font_option.read_index = func(): return int(GameplaySettings.pixel_font())
 	var entries := [
 		font_option,
-		_percent_option("菜单大小", GameplaySettings.FONT_SCALE_MIN, GameplaySettings.FONT_SCALE_MAX,
+		_percent_option("菜单缩放", GameplaySettings.FONT_SCALE_MIN, GameplaySettings.FONT_SCALE_MAX,
 				GameplaySettings.font_scale_percent, GameplaySettings.set_font_scale_percent),
-		_percent_option("对话大小", GameplaySettings.DIALOGUE_FONT_SCALE_MIN, GameplaySettings.DIALOGUE_FONT_SCALE_MAX,
+		_percent_option("对话缩放", GameplaySettings.DIALOGUE_FONT_SCALE_MIN, GameplaySettings.DIALOGUE_FONT_SCALE_MAX,
 				GameplaySettings.dialogue_font_scale_percent, GameplaySettings.set_dialogue_font_scale_percent),
 		Option.new("战斗缩放", ["标准 100%", "放大 125%", "特写 145%"], GameplaySettings.battle_zoom(), GameplaySettings.set_battle_zoom),
 		Option.new("武将头像", ["默认", "一代", "二代"], GameplaySettings.portrait_style(), GameplaySettings.set_portrait_style),

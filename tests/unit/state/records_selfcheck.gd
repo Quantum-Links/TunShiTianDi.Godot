@@ -461,8 +461,8 @@ func _run() -> void:
 	GameplaySettings.set_display_aspect(GameplaySettings.DisplayAspect.AUTO)
 	GameplaySettings.settings = null
 	_eq(GameplaySettings.display_aspect(), GameplaySettings.DisplayAspect.AUTO, "恢复自动画面比例")
-	_eq(GameplaySettings.font_scale_percent(), 120, "默认菜单字号 120%")
-	_eq(GameplaySettings.dialogue_font_scale_percent(), 120, "默认对话字号 120%")
+	_eq(GameplaySettings.font_scale_percent(), 137, "默认菜单缩放 137%")
+	_eq(GameplaySettings.dialogue_font_scale_percent(), 145, "默认对话缩放 145%")
 	GameplaySettings.set_font_scale_percent(133)
 	GameplaySettings.set_dialogue_font_scale_percent(165)
 	GameplaySettings.settings = null
