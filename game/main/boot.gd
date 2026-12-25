@@ -74,12 +74,14 @@ func _process(delta: float) -> void:
 	app.process_mode = Node.PROCESS_MODE_DISABLED
 	tree.root.add_child(app)
 	tree.current_scene = app
-	if app.database != null and app.records_active:
+	if app.database != null and (app.records_active or app.mode == ScreenMode.TITLE):
 		for index in app.warmup_count():
 			await tree.process_frame
 			app.warm_scene(index)
 		await tree.process_frame
 		app.finish_warmup()
+	if app.mode == ScreenMode.TITLE:
+		GameOpening.finish_boot_title_scan(app)
 	app.process_mode = Node.PROCESS_MODE_INHERIT
 	app.late_update()
 	await RenderingServer.frame_post_draw

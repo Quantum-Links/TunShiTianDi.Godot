@@ -32,6 +32,16 @@ static func enter_main_menu(app) -> void:
 	enter_original_title(app, true)
 
 
+## 启动页（boot.gd）已播完原版扫描线开场，交接后从徽标定格帧直接淡入副标题并起播前奏，避免重播两遍。
+static func finish_boot_title_scan(app) -> void:
+	if app.mode != ScreenMode.TITLE or app.title_clock == null or app.title_clock.data == null:
+		return
+	app.title_clock.frame = 188
+	app.title_accumulator = 0.0
+	app.title_music = SoundRules.TITLE_MUSIC
+	app.audio_player.restart_track(SoundRules.TITLE_MUSIC)
+
+
 static func restart_title(app) -> void:
 	enter_original_title(app, false)
 
