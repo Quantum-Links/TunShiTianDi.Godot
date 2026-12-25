@@ -18,6 +18,17 @@
 
 更新前请先备份存档。安卓直接覆盖安装，切勿先卸载或清除应用数据。Windows 请将 ZIP 完整解压到新文件夹，再运行 `TunShiTianDi.exe`。从源码运行和导出请使用 Godot 4.8 标准版及对应模板。
 
+### Linux 与 PortMaster 掌机（源码构建）
+
+**v1.0.7 仅提供 Windows 和安卓安装包。** Linux 和 PortMaster 构建脚本已合入主分支。自行构建时请注意，项目声明使用 Godot 4.8，当前 [Linux 工作流](.github/workflows/linux.yml) 仍使用 4.7.2，尚未验证该版本能否完整导出当前项目。
+
+| 平台 | 构建与启动 | 使用提示 |
+| --- | --- | --- |
+| Linux x86_64 / arm64 | 按 [Linux 构建说明](tools/BUILD_LINUX.md) 导出对应架构的 ZIP，完整解压后在目录内运行 `./play-tunshitiandi.sh` | 可执行文件与 `.pck` 文件需放在同一目录 |
+| PortMaster（ARM64） | 导出 arm64 后运行 `./tools/linux/ports/build_portmaster.sh`，用 PortMaster 安装 `build/TunShiTianDi.zip`，并确认已安装 WestonPack 0.2 | 更新前备份 `ports/tunshitiandi/conf/` |
+
+掌机按键与退出方式见 [PortMaster 说明](tools/linux/ports/README.md)。感谢 [@yazinnnn](https://github.com/yazinnnn) 在 [PR #2](https://github.com/Quantum-Links/TunShiTianDi.Godot/pull/2) 中贡献移植和构建脚本，并在 RG35XXH（muOS 2606）上测试启动、渲染和退出。
+
 ![楼桑村的村舍、林木和飘落的花瓣](docs/screens/village.png)
 
 | 冀州雪地行军 | 水边的回合制战斗 |
