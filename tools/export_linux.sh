@@ -63,6 +63,7 @@ EOF
     docs=(
         README.md CHANGELOG.md LICENSE THIRD_PARTY.md
         licenses/Godot-LICENSE.txt licenses/Godot-COPYRIGHT.txt licenses/SourceHanSerif-OFL.txt
+        licenses/OpenCC-LICENSE.txt
         docs/screens/village.png docs/screens/world.png docs/screens/battle.png
         tools/BUILD_LINUX.md tools/BUILD_ANDROID.md
         docs/战利品掉率.md

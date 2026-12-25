@@ -1156,6 +1156,8 @@ func draw_message_with_source_prompt(screen, message, speaker_id: int, revealed_
 	var lines: Array = []
 	# 整页参与字号计算，只有已揭示的换行才参与滚动。
 	var full_lines := PackedStringArray()
+	# 断行仍按原文计算，两种语言的版面才会相同。
+	var shown := DisplayText.localize(text)
 	var visible_start := 0
 	var start := 0
 	var advance := 0
@@ -1163,15 +1165,15 @@ func draw_message_with_source_prompt(screen, message, speaker_id: int, revealed_
 		var glyph: int = text.unicode_at(index)
 		var glyph_width: int = 0 if glyph == 10 else ceili(art.advance(glyph) * DOCK_TEXT_SIZE / 16.0)
 		if glyph == 10 or advance + glyph_width > width:
-			full_lines.append(text.substr(start, index - start))
+			full_lines.append(shown.substr(start, index - start))
 			start = index + 1 if glyph == 10 else index
 			if index < limit:
 				lines.append(full_lines[-1])
 				visible_start = start
 			advance = 0
 		advance += glyph_width
-	full_lines.append(text.substr(start))
-	lines.append(text.substr(visible_start, limit - visible_start))
+	full_lines.append(shown.substr(start))
+	lines.append(shown.substr(visible_start, limit - visible_start))
 	var visible_rows: int = 3 if source_aftermath_window else 4
 	var row_height: int = 13 if source_aftermath_window else 12
 	var top := UiSkin.centered_rows_top(message_bounds, visible_rows, row_height)

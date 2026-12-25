@@ -52,7 +52,7 @@ func show_hit(text: String, ink: Color, point: Vector2i, align: HorizontalAlignm
 	var outline := 2 if pixel else maxi(2, roundi(ratio * 1.6))
 	if hit_number.get_theme_constant(&"outline_size") != outline:
 		hit_number.add_theme_constant_override(&"outline_size", outline)
-	hit_number.text = text
+	hit_number.text = DisplayText.localize(text)
 	hit_number.horizontal_alignment = align
 	hit_number.scale = Vector2.ONE * (dot / ratio)
 	hit_number.size = Vector2(48, 16) * (ratio / dot)

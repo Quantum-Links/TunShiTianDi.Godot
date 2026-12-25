@@ -230,7 +230,9 @@ func draw(screen, art: RomArt, clock: float) -> void:
 				frame.position.y + roundi(168.65 * scale), roundi(223.5 * scale),
 				roundi(58.7 * scale), roundi(36.0 * scale), field_name_color, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 
-	var visible: String = current.substr(0, mini(revealed, current.length()))
+	# 先转整页再截取，已出现的字才不会因为后文而改变。
+	var page := DisplayText.localize(current)
+	var visible: String = page.substr(0, mini(revealed, page.length()))
 	if source_record_window and revealed < current.length() and visible.ends_with("\n"):
 		visible = visible.substr(0, visible.length() - 1)
 	var lines: Array = visible.split("\n", true)
@@ -244,7 +246,7 @@ func draw(screen, art: RomArt, clock: float) -> void:
 	# 预留三行，短对白同样从首行开始。
 	var top := UiSkin.centered_rows_top(frame, 3, line_height)
 	if screen is UiScene:
-		screen.section.dialogue_page = current
+		screen.section.dialogue_page = page
 	for i in range(first, lines.size()):
 		UiSkin.text(screen, lines[i], left, top + (i - first) * line_height,
 			width, line_height, font_size, null, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)

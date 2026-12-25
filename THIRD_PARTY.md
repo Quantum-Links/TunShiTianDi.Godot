@@ -13,6 +13,7 @@
 | [Godot Engine](https://godotengine.org/) | MIT。见 [引擎许可](licenses/Godot-LICENSE.txt) 与 [引擎所含第三方组件声明](licenses/Godot-COPYRIGHT.txt)。 |
 | [思源宋体 Source Han Serif](https://github.com/adobe-fonts/source-han-serif) | Adobe，SIL Open Font License 1.1。完整字库仅供制作，发布包使用重命名为 TSTD Serif 的中文子集。见 [字体许可](licenses/SourceHanSerif-OFL.txt)。 |
 | [缝合像素字体 Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10) | TakWolf 等。游戏内的 Three Kingdoms Grid 由简体中文等宽版的 8、10、12 像素字形整理而成，采用 [SIL OFL 1.1](assets/ui/pixel/OFL.txt)，随附[各字形来源的声明](assets/ui/pixel/LICENSES/)。 |
+| [OpenCC](https://github.com/BYVoid/OpenCC) 1.4.2 | Carbo Kuo 等，Apache License 2.0。简繁对照表 `zh_hant.json` 用它的 s2tw 词典生成并加入人工修订，游戏不包含 OpenCC 程序。见 [许可](licenses/OpenCC-LICENSE.txt)。 |
 
 ## 游戏内容
 
