@@ -27,14 +27,13 @@ static func enter_original_title(app, first_boot: bool) -> void:
 	app.mode = ScreenMode.TITLE
 
 
-## 首次进入和从游戏返回都直接选择新游戏或存档。
+## 首次进入先播原版 FC 标题画面与 music_22 前奏，按键后进入选档。
 static func enter_main_menu(app) -> void:
 	enter_original_title(app, true)
-	app.show_records()
 
 
 static func restart_title(app) -> void:
-	enter_main_menu(app)
+	enter_original_title(app, false)
 
 
 ## 从行军菜单回到主界面，不写入存档。

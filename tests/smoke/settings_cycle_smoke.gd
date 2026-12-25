@@ -94,11 +94,29 @@ func _run() -> void:
 	await _enter(titles[1])
 	_check(not _visible("关闭后双指轻点屏幕即可恢复"), "no touch hint in display")
 	_check(not app.crt_layer.visible and not GameplaySettings.crt_filter(), "CRT starts disabled")
-	await _cycle(["像素字体", "武将头像", "人物描边", "CRT滤镜", "HD-2D透视"],
-			[toggle, ["默认", "一代", "二代"], toggle, toggle, toggle], [1, 0, 1, 0, 1])
+	await _cycle(["字体风格"], [["黑体", "像素"]], [0])
+	for spec in [
+		[1, "菜单大小", GameplaySettings.font_scale_percent, 137],
+		[2, "对话大小", GameplaySettings.dialogue_font_scale_percent, 160],
+	]:
+		await _press("move_down")
+		var opt: FieldSettings.Option = panel.entries[spec[0]]
+		var base_pct: int = spec[3]
+		_check(opt.caption == spec[1] and opt.value_text == "%d%%" % base_pct, "font base " + spec[1])
+		await _press("move_right")
+		_check(opt.value_text == "%d%%" % (base_pct + 1) and int(spec[2].call()) == base_pct + 1, "font +1% " + spec[1])
+		await _press("move_left")
+		_check(opt.value_text == "%d%%" % base_pct and int(spec[2].call()) == base_pct, "font restore " + spec[1])
+	await _press("move_down")
+	await _cycle(["战斗缩放", "武将头像", "人物描边", "CRT滤镜", "HD-2D透视", "画面比例"],
+			[["标准 100%", "放大 125%", "特写 145%"], ["默认", "一代", "二代"], toggle, toggle, toggle, ["自动", "4:3 NTSC"]],
+			[2, 0, 1, 0, 1, 0], 3)
+	_check(GameplaySettings.battle_zoom() == GameplaySettings.BattleZoom.CLOSEUP, "restore battle zoom")
 	_check(GameplaySettings.hd2d_perspective(), "restore perspective")
+	_check(GameplaySettings.display_aspect() == GameplaySettings.DisplayAspect.AUTO, "restore display aspect")
+	_check(GameplaySettings.font_scale_percent() == 137 and GameplaySettings.dialogue_font_scale_percent() == 160, "restore font sizes")
 	_check(GameplaySettings.actor_outline() and not app.crt_layer.visible, "restore outline and CRT")
-	_check(panel.entries.size() == (6 if GameDisplay.can_toggle_fullscreen() else 5), "platform display options")
+	_check(panel.entries.size() == (10 if GameDisplay.can_toggle_fullscreen() else 9), "platform display options")
 	if GameDisplay.can_toggle_fullscreen():
 		var mode := root.mode
 		await _press("move_down")
@@ -106,10 +124,10 @@ func _run() -> void:
 		var label: String = panel.entries[panel.selection].menu_label
 		_check(root.mode == mode and label.begins_with("切换到"), "fullscreen requires confirm")
 		await _press("fc_confirm")
-		_check(root.mode != mode and app.menu == panel and panel.selection == 5
-				and panel.entries[5].menu_label != label, "toggle screen in place")
+		_check(root.mode != mode and app.menu == panel and panel.selection == 9
+				and panel.entries[9].menu_label != label, "toggle screen in place")
 		await _press("fc_confirm")
-		_check(root.mode == mode and panel.entries[5].menu_label == label, "restore screen mode")
+		_check(root.mode == mode and panel.entries[9].menu_label == label, "restore screen mode")
 	await _leave(titles[1])
 	await _press("move_down")
 	await _enter(titles[2])
@@ -176,15 +194,16 @@ func _leave(title: String) -> void:
 			"back to " + title)
 
 
-func _cycle(captions: Array, choices: Array, initial: Array) -> void:
-	for row in choices.size():
-		if row:
+func _cycle(captions: Array, choices: Array, initial: Array, start_row: int = 0) -> void:
+	for idx in choices.size():
+		var row := start_row + idx
+		if idx:
 			await _press("move_down")
 		var entry: FieldSettings.Option = panel.entries[row]
-		_check(entry.caption == captions[row] and _visible(entry.caption), "option " + captions[row])
-		var values: Array = choices[row]
-		_check(entry.index == initial[row], "initial selection at row %d" % row)
-		for i in initial[row] + 1:
+		_check(entry.caption == captions[idx] and _visible(entry.caption), "option " + captions[idx])
+		var values: Array = choices[idx]
+		_check(entry.index == initial[idx], "initial selection at row %d" % row)
+		for i in initial[idx] + 1:
 			await _press("move_left")
 		_check(entry.value_text == values.front() and not entry.can_adjust(-1), "left limit at row %d" % row)
 		for i in range(1, values.size()):
@@ -215,5 +234,5 @@ func _cycle(captions: Array, choices: Array, initial: Array) -> void:
 			_check(not GameplaySettings.actor_outline(), "disable outline")
 		if entry.caption == "HD-2D透视":
 			_check(not GameplaySettings.hd2d_perspective(), "disable perspective")
-		for i in initial[row]:
+		for i in initial[idx]:
 			await _press("move_right")

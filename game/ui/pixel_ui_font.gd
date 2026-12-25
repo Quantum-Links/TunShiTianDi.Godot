@@ -43,20 +43,21 @@ static func _text_width(font: Font, grid: int, caption: String, page: String) ->
 ## bounds 是逻辑坐标。正常 UI 与战斗读数的父节点均以窗口像素为单位。
 static func layout(node: Label, caption: String, bounds: Rect2, ratio: float,
 		requested_px: float, align: Vector2, page := "") -> void:
-	var dot := dot_size(ratio)
+	var base_dot := dot_size(ratio)
+	var dot := base_dot
 	var box := Rect2(bounds.position * ratio, bounds.size * ratio)
-	var grid := grid_size(requested_px / dot)
+	var grid := grid_size(requested_px / base_dot)
 	var font := font_for(grid)
 	var width := _text_width(font, grid, caption, page)
-	while grid > 8 and (width * dot > box.size.x + 0.01 or
-			(GameDisplay.touch_enabled and grid * dot > box.size.y + 0.01)):
-		grid -= 2
-		font = font_for(grid)
+	var desired_scale := base_dot
+	if requested_px >= 9.0 * base_dot:
+		# 统一按最清晰的 12px 点阵平滑适配字号，避免同菜单相邻行在 12/10/8 点阵间骤降错位。
+		grid = 12
+		font = LARGE
 		width = _text_width(font, grid, caption, page)
-	if GameDisplay.touch_enabled:
-		# 高密度小窗先换点阵，再降低整数倍率。窄栏里的长物品名也不能越界。
-		var fit := minf((box.size.x + 0.01) / maxf(width, 1.0), (box.size.y + 0.01) / grid)
-		dot = clampf(floorf(fit), 1.0, dot)
+	desired_scale = requested_px / float(grid)
+	var fit := minf((box.size.x + 0.01) / maxf(width, 1.0), (box.size.y + 0.01) / float(grid))
+	dot = maxf(0.5, minf(desired_scale, fit))
 
 	# 以场景中心为原点对齐整格，避免居中、右对齐或窗口变宽时产生半格偏移。
 	var center: Vector2 = Vector2(GameDisplay.render_size()) * 0.5 - node.get_parent().global_position
@@ -69,7 +70,7 @@ static func layout(node: Label, caption: String, bounds: Rect2, ratio: float,
 	node.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	node.scale = Vector2.ONE * dot
-	node.position = (origin - center).round() + center if GameDisplay.touch_enabled else center + ((origin - center) / dot).round() * dot
+	node.position = (origin - center).round() + center if (GameDisplay.touch_enabled or dot != base_dot) else center + ((origin - center) / dot).round() * dot
 	node.size = extent.max(box.size / dot)
 	node.text = caption
 

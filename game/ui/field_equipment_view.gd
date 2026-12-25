@@ -129,34 +129,45 @@ static func _draw_officer(app, target, painter: RomArt, layout: FieldMenuLayout,
 	UiSkin.scaled_portrait(target, painter, owner.id, face, true)
 	var pad := face.position.x - layout.gear_officer.position.x
 	var right := layout.gear_list.position.x
-	var width := mini(right - face.end.x - pad, maxi(44, layout.pixels(214)))
-	var info := Rect2i(face.end.x + pad, face.position.y, width, face.size.y)
 	var name := GameMenus.menu_member_name(app, owner)
 	var family := WeaponRules.officer_label(owner.id, owner.weapon) + "类"
 	var troops := "%d/%d" % [owner.soldiers, owner.maximum_soldiers]
-	var bar_height := layout.pixels(18)
-	var bar := Rect2i(face.position.x, layout.gear_officer.end.y - pad - bar_height,
-			right - face.position.x - pad, bar_height)
-	var count := Rect2i(face.position.x, face.end.y, bar.size.x, bar.position.y - face.end.y)
-	if face.size.x < 38:
-		# 窄窗口的姓名和五位数兵力各占一整行。
-		GameFieldOverview.draw_reference_text(app, target, layout, family, info, 36, UiSkin.muted)
-		GameFieldOverview.draw_reference_text(app, target, layout, name,
-				FieldMenuLayout.row(count, 0, 2), 40, null, HORIZONTAL_ALIGNMENT_CENTER)
-		count = FieldMenuLayout.row(count, 1, 2)
-	else:
-		var profile = NostalgicOfficer.get_entry(owner.id)
-		var style: String = profile.style_name if profile != null else ""
-		var rows := 2 if style.is_empty() else 3
-		GameFieldOverview.draw_reference_text(app, target, layout, name, FieldMenuLayout.row(info, 0, rows), 44)
-		if not style.is_empty():
-			_draw_profile_line(app, target, layout, FieldMenuLayout.row(info, 1, rows), "表字", style)
-		_draw_profile_line(app, target, layout, FieldMenuLayout.row(info, rows - 1, rows), "擅长", family)
-		count = count.grow_individual(0, -layout.pixels(60), 0, 0)
-	GameFieldOverview.draw_reference_text(app, target, layout, troops, count, 38, null, HORIZONTAL_ALIGNMENT_CENTER)
-	target.fill(bar.position.x, bar.position.y, bar.size.x, bar.size.y, Color8(82, 81, 84))
-	UiSkin.battle_hp(target, bar.position.x, bar.position.y, owner.soldiers, owner.maximum_soldiers,
-			false, bar.size.x, bar.size.y)
+	var gap := layout.pixels(14)
+	var info := Rect2i(face.end.x + gap, face.position.y, maxi(1, right - face.end.x - gap - pad), face.size.y)
+	var profile = NostalgicOfficer.get_entry(owner.id)
+	var style: String = profile.style_name if profile != null else ""
+	var rows := 1 if style.is_empty() else 2
+	GameFieldOverview.draw_reference_text(app, target, layout, name, FieldMenuLayout.row(info, 0, rows), 44)
+	if not style.is_empty():
+		draw_style_caption(target, layout, FieldMenuLayout.row(info, 1, rows), style)
+	var below := Rect2i(face.position.x, face.end.y + layout.pixels_y(16),
+			maxi(1, right - face.position.x - pad), maxi(1, layout.gear_officer.end.y - face.end.y - layout.pixels_y(16) - pad))
+	_draw_profile_pair_4_3(app, target, layout, FieldMenuLayout.row(below, 0, 2), "擅长", family, 0.44)
+	_draw_profile_pair_4_3(app, target, layout, FieldMenuLayout.row(below, 1, 2), "兵力", troops, 0.36)
+
+
+## 4:3 CRT 上「字」取主名约 50%、「表字」取约 72%，层次分明且不糊字。
+static func draw_style_caption(target, layout: FieldMenuLayout, line: Rect2i, style: String) -> void:
+	var base := maxi(10, layout.pixels(44))
+	var tag_size := maxi(5, roundi(base * 0.50))
+	var style_size := maxi(7, roundi(base * 0.72))
+	var tag_w := ceili(float(tag_size) * GameplaySettings.font_scale()) + 3
+	tag_w = mini(tag_w, maxi(1, line.size.x / 3))
+	UiSkin.text(target, "字", line.position.x, line.position.y, tag_w, line.size.y,
+			tag_size, UiSkin.muted, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
+	UiSkin.text(target, style, line.position.x + tag_w, line.position.y,
+			maxi(1, line.size.x - tag_w), line.size.y,
+			style_size, null, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
+
+
+static func _draw_profile_pair_4_3(app, target, layout: FieldMenuLayout, line: Rect2i,
+		key: String, value: String, label_ratio: float) -> void:
+	var gap := layout.pixels(10)
+	var left_w := maxi(1, roundi(float(line.size.x - gap) * label_ratio))
+	var left_box := Rect2i(line.position.x, line.position.y, left_w, line.size.y)
+	var right_box := Rect2i(left_box.end.x + gap, line.position.y, maxi(1, line.end.x - left_box.end.x - gap), line.size.y)
+	GameFieldOverview.draw_reference_text(app, target, layout, key, left_box, 40, UiSkin.muted)
+	GameFieldOverview.draw_reference_text(app, target, layout, value, right_box, 40, null, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 static func _draw_profile_line(app, target, layout: FieldMenuLayout, line: Rect2i, key: String, value: String) -> void:
@@ -189,11 +200,12 @@ func _draw_table(app, target, layout: FieldMenuLayout) -> void:
 
 
 func _draw_stat(app, target, layout: FieldMenuLayout, row: Rect2i, stat: int) -> void:
-	var label_width := maxi(18, layout.pixels(94))
+	var compact := true
+	var label_width := mini(roundi(row.size.x * 0.44), maxi(24, layout.pixels(140))) if compact else maxi(18, layout.pixels(94))
 	var label := row
-	if GameDisplay.touch_enabled:
-		label.size.x = label_width - 1
-	GameFieldOverview.draw_reference_text(app, target, layout, ATTRIBUTES[stat], label, 38, UiSkin.muted)
+	if compact or GameDisplay.touch_enabled:
+		label.size.x = maxi(1, label_width - 2)
+	GameFieldOverview.draw_reference_text(app, target, layout, ATTRIBUTES[stat], label, 39 if compact else 38, UiSkin.muted)
 	var values := row.grow_individual(-label_width, 0, 0, 0)
 	if projected.is_empty():
 		GameFieldOverview.draw_reference_text(app, target, layout, _value(stat, current[stat]),
@@ -220,7 +232,7 @@ static func _draw_gear_list(app, target, layout: FieldMenuLayout, owner, index: 
 		panel: MenuPanel, opened_slot: int) -> void:
 	var content := layout.gear_list.grow(-layout.pixels(20))
 	target.fill(content.position.x, content.position.y, 1, content.size.y, Color8(87, 86, 89))
-	var pad := content.size.x >> 3
+	var pad := layout.pixels(20)
 	content = content.grow_individual(-pad, 0, -pad, 0)
 	var header := FieldMenuLayout.row(content, 0, SLOT_LABELS.size() + 1)
 	_draw_bulk_actions(app, target, layout, header, index, opened_slot < 0)
@@ -247,7 +259,7 @@ static func _draw_gear_list(app, target, layout: FieldMenuLayout, owner, index: 
 		if panel.show_cursor and i == panel.selection:
 			GameFieldOverview.draw_field_cursor(app, target, layout, row.position.x, row.get_center().y)
 		row = row.grow_individual(-layout.pixels(32), 0, 0, 0)
-		GameFieldOverview.draw_reference_text(app, target, layout, panel.entries[i].menu_label, row, 38)
+		GameFieldOverview.draw_reference_text(app, target, layout, panel.entries[i].menu_label, row, 39)
 	if pages > 1:
 		var page := floori(float(first) / PAGE_SIZE) + 1
 		GameFieldOverview.draw_reference_text(app, target, layout, "%d/%d" % [page, pages],
@@ -257,13 +269,15 @@ static func _draw_gear_list(app, target, layout: FieldMenuLayout, owner, index: 
 static func _draw_slot(app, target, layout: FieldMenuLayout, owner, row: Rect2i, group: int, focused: bool) -> void:
 	if focused:
 		GameFieldOverview.draw_field_cursor(app, target, layout, row.position.x, row.get_center().y)
-	row = row.grow_individual(-layout.pixels(32), 0, -layout.pixels(24), 0)
-	GameFieldOverview.draw_reference_text(app, target, layout, SLOT_LABELS[group], row, 34, UiSkin.muted)
 	var id: int = owner.get(OfficerInventory.SLOTS[group])
 	var item = app.database.item(id) if id != 0 else null
-	var name := row.grow_individual(-maxi(18, layout.pixels(86)), 0, 0, 0)
-	GameFieldOverview.draw_reference_text(app, target, layout, item.name if item != null else "无", name, 37,
-			null, HORIZONTAL_ALIGNMENT_RIGHT)
+	row = row.grow_individual(-layout.pixels(28), 0, -layout.pixels(8), 0)
+	var slot_w := layout.pixels(154)
+	var gap := layout.pixels(18)
+	var slot_box := Rect2i(row.position.x, row.position.y, slot_w, row.size.y)
+	var name_box := Rect2i(slot_box.end.x + gap, row.position.y, maxi(1, row.end.x - slot_box.end.x - gap), row.size.y)
+	GameFieldOverview.draw_reference_text(app, target, layout, SLOT_LABELS[group], slot_box, 39, UiSkin.muted)
+	GameFieldOverview.draw_reference_text(app, target, layout, item.name if item != null else "无", name_box, 39)
 
 
 static func _draw_bulk_actions(app, target, layout: FieldMenuLayout, row: Rect2i, selected: int, home: bool) -> void:
@@ -279,9 +293,9 @@ static func _draw_bulk_actions(app, target, layout: FieldMenuLayout, row: Rect2i
 		else:
 			option.position.x = center
 			option.end.x = row.end.x
-		var pad := layout.pixels(29)
+		var pad := layout.pixels(24)
 		if home and selected == action:
-			GameFieldOverview.draw_field_cursor(app, target, layout, option.position.x + layout.pixels(8), option.get_center().y)
+			GameFieldOverview.draw_field_cursor(app, target, layout, option.position.x + layout.pixels(6), option.get_center().y)
 		GameFieldOverview.draw_reference_text(app, target, layout, BULK_LABELS[action],
-				option.grow_individual(-pad, 0, -pad, 0), 37, null if home else UiSkin.muted,
-				HORIZONTAL_ALIGNMENT_CENTER)
+				option.grow_individual(-pad, 0, -pad, 0), 39,
+				null if home else UiSkin.muted, HORIZONTAL_ALIGNMENT_CENTER)

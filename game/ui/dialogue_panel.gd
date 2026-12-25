@@ -74,18 +74,40 @@ var field_portrait_bounds:
 # Dialogue Panel's CanvasScaler matches width and height against 1920×1080 with a 0.2 height weight.
 static func field_scale(canvas_width: int) -> float:
 	canvas_width = GameDisplay.hud_width(canvas_width)
-	if GameDisplay.touch_enabled:
+	if GameDisplay.touch_enabled or GameDisplay.is_stretch_4_3():
 		return minf(0.25, (canvas_width - 8.0) / 1400.0)
 	return GameDisplay.LOGICAL_HEIGHT / 1080.0 * pow(float(canvas_width) / (float(GameDisplay.LOGICAL_HEIGHT) * (1920.0 / 1080.0)), 0.8)
 
 static func field_profile(frame: Rect2i, scale: float) -> Rect2i:
-	var size := roundi(230.0 * scale)
-	return Rect2i(frame.position.x + roundi(35.0 * scale), frame.position.y - roundi(60.0 * scale), size, size)
+	var size := mini(62, roundi(288.0 * scale))
+	var name_h := maxi(14, roundi(10.0 * GameplaySettings.font_scale()) + 3)
+	return Rect2i(frame.position.x + 6, frame.end.y - name_h - 4 - size, size, size)
 
 
 static func _body_size(scale: float) -> int:
 	var points := roundi(42.0 * scale)
-	return maxi(10, points) if GameDisplay.touch_enabled and GameplaySettings.pixel_font() else points
+	return maxi(10, points)
+
+
+static func _wrap_columns(has_portrait: bool) -> int:
+	var canvas_w := 320 if GameDisplay.is_stretch_4_3() else GameTransitions.window_canvas_width()
+	if canvas_w <= 0:
+		canvas_w = 320
+	var scale := field_scale(canvas_w)
+	var frame := field_frame(canvas_w)
+	var left := (field_profile(frame, scale).end.x + 6) if has_portrait else (frame.position.x + 8)
+	var avail := float(frame.end.x - left - 6)
+	var char_w := float(_body_size(scale)) * GameplaySettings.dialogue_font_scale()
+	return maxi(10, floori(avail / maxf(1.0, char_w)))
+
+
+static func _line_height(scale: float) -> int:
+	var base := roundi(FIELD_BODY_LINE_HEIGHT * scale)
+	if GameplaySettings.pixel_font():
+		base = maxi(10, base)
+	var scaled := ceili(float(_body_size(scale)) * GameplaySettings.dialogue_font_scale() * 1.16)
+	return maxi(base, scaled)
+
 
 static func field_frame(canvas_width: int) -> Rect2i:
 	canvas_width = GameDisplay.hud_width(canvas_width)
@@ -93,13 +115,14 @@ static func field_frame(canvas_width: int) -> Rect2i:
 	var width := roundi(1400.0 * scale)
 	var height := roundi(240.0 * scale)
 	if GameplaySettings.pixel_font():
-		# 按完整一行预留 24 格带头像对白或 30 格旁白。逐字显示期间字号保持不变。
-		var advance := PixelUiFont.full_width(_body_size(scale))
-		var portrait_line := roundi(295.0 * scale) + ceili(24 * advance)
-		var plain_line := roundi(35.0 * scale) + ceili(30 * advance)
+		# 按完整一行预留当前对话字号对应的列数。逐字显示期间字号保持不变。
+		var advance := PixelUiFont.full_width(_body_size(scale)) * GameplaySettings.dialogue_font_scale()
+		var portrait_line := roundi(295.0 * scale) + ceili(maxi(10, floori(24.0 / GameplaySettings.dialogue_font_scale())) * advance)
+		var plain_line := roundi(35.0 * scale) + ceili(maxi(10, floori(30.0 / GameplaySettings.dialogue_font_scale())) * advance)
 		var needed := maxi(portrait_line, plain_line) + roundi(45.0 * scale)
 		width = maxi(width, mini(canvas_width - 4, needed))
 		height = maxi(height, 42)
+	height = mini(84, maxi(height, 3 * _line_height(scale) + 10))
 	var bottom: int = GameDisplay.LOGICAL_HEIGHT - roundi(13.0 * scale)
 	@warning_ignore("integer_division")
 	return Rect2i((GameDisplay.LOGICAL_WIDTH - width) / 2, bottom - height, width, height)
@@ -110,11 +133,9 @@ static func draw_field_frame(screen) -> void:
 static func field_choice_bounds(canvas_width: int) -> Rect2i:
 	var frame := field_frame(canvas_width)
 	var scale := field_scale(canvas_width)
-	var x := frame.position.x + roundi(1127.0 * scale)
-	if GameplaySettings.pixel_font():
-		x += frame.size.x - roundi(1400.0 * scale)
-	return Rect2i(x, frame.position.y - roundi(163.0 * scale),
-		roundi(240.0 * scale), roundi(200.0 * scale))
+	var w := maxi(58, roundi(265.0 * scale))
+	var h := maxi(46, roundi(2.0 * 10.0 * GameplaySettings.font_scale() * 1.48) + 12)
+	return Rect2i(frame.end.x - w, frame.position.y - h - 2, w, h)
 
 static func _is_white_space(unicode: int) -> bool:
 	if unicode >= 9 and unicode <= 13:
@@ -144,8 +165,8 @@ func _init(text, speaker: int, completion_: Callable, formatter_: RomTextFormatt
 	var segments: Array = [""] if trimmed == "" else trimmed.split("\f", true)
 	for part in segments:
 		if formatter.database is RomDatabase and not formatter.database.revised_dialogues.is_empty():
-			# 头像右侧可用 1060，旁白可用 1320。按 42 号字在右侧留出翻页提示。
-			var lines := FieldTextLayout.wrap_chinese(part, 24 if portrait else 30)
+			# 按当前对话字号动态折行，字号加大时自动分页不溢出。
+			var lines := FieldTextLayout.wrap_chinese(part, _wrap_columns(portrait))
 			for first in range(0, lines.size(), 3):
 				if first > 0:
 					_wrapped_breaks.append(parts.size() - 1)
@@ -223,12 +244,17 @@ func draw(screen, art: RomArt, clock: float) -> void:
 	var scale := field_scale(screen.canvas_width)
 	var frame := field_frame(screen.canvas_width)
 	UiSkin.frame(screen, frame)
+	var profile_box := field_profile(frame, scale)
 	if portrait:
-		UiSkin.framed_portrait(screen, art, speaker, field_profile(frame, scale), true)
+		UiSkin.framed_portrait(screen, art, speaker, profile_box, true)
 		if speaker_name != null and not speaker_name.is_empty():
-			UiSkin.text(screen, speaker_name, frame.position.x + roundi(40.0 * scale),
-				frame.position.y + roundi(168.65 * scale), roundi(223.5 * scale),
-				roundi(58.7 * scale), roundi(36.0 * scale), field_name_color, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+			# 说话人名紧贴放大头像正下方，字号按菜单字号折算以匹配视觉比例。
+			var name_pt := maxi(8, roundi(10.0 * GameplaySettings.font_scale() / maxf(1.0, GameplaySettings.dialogue_font_scale())))
+			var name_y := profile_box.end.y + 1
+			var name_h := maxi(10, frame.end.y - name_y - 3)
+			UiSkin.text(screen, speaker_name, profile_box.position.x - 2, name_y,
+				profile_box.size.x + 4, name_h, name_pt, field_name_color,
+				HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 
 	# 先转整页再截取，已出现的字才不会因为后文而改变。
 	var page := DisplayText.localize(current)
@@ -237,11 +263,9 @@ func draw(screen, art: RomArt, clock: float) -> void:
 		visible = visible.substr(0, visible.length() - 1)
 	var lines: Array = visible.split("\n", true)
 	var first: int = maxi(0, lines.size() - 3)
-	var left: int = frame.position.x + roundi((295.0 if portrait else 35.0) * scale)
-	var width: int = frame.end.x - left - roundi(45.0 * scale)
-	var line_height := roundi(FIELD_BODY_LINE_HEIGHT * scale)
-	if GameplaySettings.pixel_font():
-		line_height = maxi(10, line_height)
+	var left: int = (profile_box.end.x + 6) if portrait else (frame.position.x + 8)
+	var width: int = frame.end.x - left - 6
+	var line_height := _line_height(scale)
 	var font_size := _body_size(scale)
 	# 预留三行，短对白同样从首行开始。
 	var top := UiSkin.centered_rows_top(frame, 3, line_height)

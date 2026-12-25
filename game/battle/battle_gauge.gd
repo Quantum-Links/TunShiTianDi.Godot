@@ -5,6 +5,23 @@ extends RefCounted
 const STEPS := 64
 const TROOPS_PER_STEP := [10, 40, 100, 200, 300, 400]
 const TERRAIN_INK := 0x28
+const TERRAIN_COLOR := Color8(255, 214, 72)
+const ALLY_TIER_COLORS: Array[Color] = [
+	Color8(242, 186, 68),   # 0: 暖金橘（取代刺眼荧光粉）
+	Color8(72, 206, 178),   # 1: 翠玉青
+	Color8(88, 172, 245),   # 2: 晴空蓝
+	Color8(248, 148, 56),   # 3: 琥珀橙
+	Color8(196, 138, 248),  # 4: 紫金
+	Color8(255, 238, 168),  # 5: 耀白金
+]
+const ENEMY_TIER_COLORS: Array[Color] = [
+	Color8(228, 66, 66),    # 0: 绯红（敌我一眼分明）
+	Color8(232, 92, 68),    # 1: 朱红
+	Color8(216, 56, 78),    # 2: 深绯
+	Color8(240, 112, 72),   # 3: 炽橙红
+	Color8(204, 62, 104),   # 4: 绛红
+	Color8(255, 84, 84),    # 5: 烈焰红
+]
 
 
 ## $A0B6 扫描出战槽的兵力上限。战损和阵亡不会让其他人的兵力条突然变长。
@@ -41,3 +58,10 @@ static func ink_index(officer_id: int, terrain: int, enemy: bool, scale_tier: in
 	if BattleRules.has_terrain_advantage(officer_id, terrain):
 		return TERRAIN_INK
 	return (0x21 if enemy else 0x25) + scale_tier
+
+
+static func display_color(officer_id: int, terrain: int, enemy: bool, scale_tier: int) -> Color:
+	if BattleRules.has_terrain_advantage(officer_id, terrain):
+		return TERRAIN_COLOR
+	var palette := ENEMY_TIER_COLORS if enemy else ALLY_TIER_COLORS
+	return palette[clampi(scale_tier, 0, palette.size() - 1)]

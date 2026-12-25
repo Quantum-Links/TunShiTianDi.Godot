@@ -48,9 +48,9 @@ static func centered_rows_top(bounds: Rect2i, rows: int, row_height: int) -> int
 
 static func confirmation(screen, popup: Rect2i, scale: float, yes: String, no: String, selection: int,
 		max_row_height := 0) -> void:
-	var padding := roundi(10.0 * scale)
+	var padding := 4
 	var content := popup.grow_individual(0, -padding, 0, -padding)
-	var font_size := roundi(38.0 * scale)
+	var font_size := maxi(10, roundi(40.0 * scale))
 	frame(screen, popup)
 	for row in 2:
 		var line := FieldMenuLayout.row(content, row, 2, max_row_height)
@@ -173,6 +173,9 @@ static func framed_portrait(screen, art: RomArt, id: int, bounds: Rect2i, on_lef
 
 static func scaled_portrait(screen, art: RomArt, id: int, bounds: Rect2i, on_left: bool) -> void:
 	if id >= 0:
+		if bounds.size.x != bounds.size.y:
+			var side := mini(bounds.size.x, bounds.size.y)
+			bounds = Rect2i(bounds.position + (bounds.size - Vector2i(side, side)) / 2, Vector2i(side, side))
 		art.portrait_bounds(screen, id, bounds, not on_left)
 
 static func text(screen, label: String, x: int, y: int, width: int, height: int, font_size: int,

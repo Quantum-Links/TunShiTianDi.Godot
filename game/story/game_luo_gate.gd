@@ -5,6 +5,7 @@ const CONFIRM_BUTTON: int = 0x80
 const CANCEL_BUTTON: int = 0x40
 const START_BUTTON: int = 0x10
 const SELECT_BUTTON: int = 0x20
+const MENU_BUTTON: int = 0x100
 
 
 ## 读取 Input Map。自动演练可按剧情节拍提供确认输入，游戏本身不加载测试脚本。
@@ -21,7 +22,8 @@ static func sample_field_buttons(app, dialogue_filter: Callable = Callable()) ->
 		CONFIRM_BUTTON if Input.is_action_pressed("fc_confirm") else 0) | (
 		CANCEL_BUTTON if Input.is_action_pressed("fc_cancel") else 0) | (
 		START_BUTTON if Input.is_action_pressed("fc_start") else 0) | (
-		SELECT_BUTTON if Input.is_action_pressed("fc_select") else 0)
+		SELECT_BUTTON if Input.is_action_pressed("fc_select") else 0) | (
+		MENU_BUTTON if Input.is_action_pressed("fc_menu") else 0)
 	var dialogue_held: int = source_buttons
 	if dialogue_filter.is_valid():
 		dialogue_held = dialogue_filter.call(app, source_buttons)

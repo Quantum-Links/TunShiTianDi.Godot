@@ -43,9 +43,14 @@ func tick(new_start: bool, held_start: bool) -> Array:
 			music = request.id
 	var kind: int = input_kind(frame)
 	if kind == 1 and new_start:
+		var prev_frame: int = frame
 		frame = data.title_wait_start_frame
+		if music < 0:
+			for request in data.music_requests:
+				if request.frame > prev_frame and request.frame <= frame:
+					music = request.id
 		return [ACTION_NONE, music]
-	if kind == 2 and new_start:
+	if (kind == 2 or (frame >= 148 and frame < data.attract_start_frame)) and new_start:
 		return [ACTION_RECORDS, music]
 	if kind == 3 and held_start:
 		return [ACTION_RETURN_TO_TITLE, music]

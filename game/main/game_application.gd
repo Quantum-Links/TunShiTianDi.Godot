@@ -46,6 +46,7 @@ var _previous_field_delta := 0.0
 var _last_walk_delta := 0.0
 var _field_refresh_active := false
 var _menu_on_landing := false
+var _confirm_on_landing := false
 var _rift_blocked_direction := -1
 var moving: bool = false
 var repeat_at: float = 0.0
@@ -61,6 +62,7 @@ var capture_world_background_only: bool = false
 const CONFIRM_BUTTON := 0x80
 const CANCEL_BUTTON := 0x40
 const START_BUTTON := 0x10
+const MENU_BUTTON := 0x100
 var held_field_buttons: int = 0
 var held_dialogue_buttons: int = 0
 var fresh_dialogue_buttons: int = 0
@@ -158,6 +160,7 @@ func _ready() -> void:
 		GameplaySettings.settings = null
 	GameplaySettings.apply_volume()
 	GameDisplay.restore_mode()
+	GameDisplay.apply_aspect()
 	Engine.max_fps = 60
 	get_viewport().disable_3d = true
 	if DisplayServer.get_name() != "headless":
@@ -242,6 +245,7 @@ func _reset_walk_clock() -> void:
 	_previous_field_delta = 0.0
 	_last_walk_delta = 0.0
 	_menu_on_landing = false
+	_confirm_on_landing = false
 
 
 func _field_motion_delta(delta: float) -> float:
@@ -277,6 +281,7 @@ func update() -> void:
 		return
 	var confirm: bool = (fresh_dialogue_buttons & CONFIRM_BUTTON) != 0
 	var cancel: bool = (fresh_dialogue_buttons & CANCEL_BUTTON) != 0
+	var menu_btn: bool = (fresh_dialogue_buttons & MENU_BUTTON) != 0
 	if mode == ScreenMode.TRANSITION:
 		GameTransitions.update_visual_transition(self, frame_elapsed)
 		return
@@ -334,7 +339,7 @@ func update() -> void:
 		if confirm and menu.entries.size() != 0:
 			audio_player.effect(SoundRules.effect(SoundRules.SoundCue.CONFIRM))
 			menu.entries[menu.selection].selected.call()
-		elif cancel and menu.back.is_valid():
+		elif (cancel or (menu_btn and menu == field_overview_menu)) and menu.back.is_valid():
 			audio_player.effect(SoundRules.effect(SoundRules.SoundCue.CONFIRM))
 			menu.back.call()
 		return
@@ -347,29 +352,36 @@ func update() -> void:
 	var walk_ticks: int = floori(walk_frame_accumulator)
 	walk_frame_accumulator -= walk_ticks
 	if moving:
-		# 松开方向后按菜单，等当前格结算结束再响应，过门或遇敌时清除。
-		if cancel and read_walking_direction() < 0:
+		# 松开方向后按菜单或确认，等当前格结算结束再响应，过门或遇敌时清除。
+		if menu_btn and read_walking_direction() < 0:
 			_menu_on_landing = true
+		elif confirm and read_walking_direction() < 0:
+			_confirm_on_landing = true
 		advance_world_movement(walk_ticks)
 		return
-	cancel = cancel or _menu_on_landing
+	menu_btn = menu_btn or _menu_on_landing
+	confirm = confirm or _confirm_on_landing
 	_menu_on_landing = false
+	_confirm_on_landing = false
 	if walk_ticks > 0:
 		_last_walk_delta = 0.0
 		GameLuoGate.poll_original_luo_gate(self, GameLuoGate.consume_field_new_buttons(self))
 		if mode != ScreenMode.WORLD:
 			return
-	# SELECT no longer opens anything: the former status screen's
-	# information is drawn in the middle of the field command menu.
-	if cancel:
+	# 三角(fc_menu) 随时开菜单；A(fc_confirm) 优先对话/调查/开箱/进门，无目标时开菜单；B(fc_cancel) 纯取消。
+	if menu_btn:
 		party_trail.advance_gait(walk_ticks, 0)
 		GameMenus.show_commands(self)
 		return
-	if confirm and try_field_interaction():
-		if moving:
-			advance_world_movement(walk_ticks)
-		else:
-			party_trail.advance_gait(walk_ticks, 0)
+	if confirm:
+		if try_field_interaction():
+			if moving:
+				advance_world_movement(walk_ticks)
+			else:
+				party_trail.advance_gait(walk_ticks, 0)
+			return
+		party_trail.advance_gait(walk_ticks, 0)
+		GameMenus.show_commands(self)
 		return
 	# 额外的显示帧不能提前开始下一格，否则转弯时会覆盖队尾的上一段路径。
 	if walk_ticks == 0 and Engine.max_fps > 60:
@@ -727,6 +739,8 @@ func late_update() -> void:
 	var music: int
 	if mode == ScreenMode.TITLE:
 		music = title_music
+	elif records_active and state == null:
+		music = SoundRules.TITLE_MUSIC
 	elif records_active or state == null:
 		music = SoundRules.RECORD_MENU_MUSIC
 	elif battle != null:

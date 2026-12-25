@@ -67,7 +67,7 @@ static func _reward(label: String, getter: Callable, setter: Callable) -> Option
 
 static func show(app, selection := 0) -> void:
 	var common := "文字、音量、音乐、按键记忆、语言"
-	var display := "字体、头像、描边、CRT、HD-2D"
+	var display := "字体、大小、头像、缩放、比例"
 	var mapping := "键盘、手柄"
 	if GameDisplay.touch_enabled:
 		common = "文字、音量、音乐、按键记忆、虚拟键、语言"
@@ -114,13 +114,37 @@ static func _show_common(app) -> void:
 	_show_group(app, entries)
 
 
+static func _percent_option(caption: String, min_pct: int, max_pct: int, getter: Callable, setter: Callable) -> Option:
+	var labels: Array = []
+	for pct in range(min_pct, max_pct + 1):
+		labels.append("%d%%" % pct)
+	var current := int(getter.call()) - min_pct
+	var option := Option.new(caption, labels, clampi(current, 0, labels.size() - 1), func(i: int):
+		setter.call(min_pct + i))
+	option.read_index = func():
+		return clampi(int(getter.call()) - min_pct, 0, labels.size() - 1)
+	return option
+
+
 static func _show_display(app) -> void:
+	var font_option := Option.new("字体风格", ["黑体", "像素"], int(GameplaySettings.pixel_font()),
+			func(i: int): GameplaySettings.set_pixel_font(i == 1))
+	font_option.read_index = func(): return int(GameplaySettings.pixel_font())
 	var entries := [
-		_toggle("像素字体", GameplaySettings.pixel_font(), GameplaySettings.set_pixel_font),
+		font_option,
+		_percent_option("菜单大小", GameplaySettings.FONT_SCALE_MIN, GameplaySettings.FONT_SCALE_MAX,
+				GameplaySettings.font_scale_percent, GameplaySettings.set_font_scale_percent),
+		_percent_option("对话大小", GameplaySettings.DIALOGUE_FONT_SCALE_MIN, GameplaySettings.DIALOGUE_FONT_SCALE_MAX,
+				GameplaySettings.dialogue_font_scale_percent, GameplaySettings.set_dialogue_font_scale_percent),
+		Option.new("战斗缩放", ["标准 100%", "放大 125%", "特写 145%"], GameplaySettings.battle_zoom(), GameplaySettings.set_battle_zoom),
 		Option.new("武将头像", ["默认", "一代", "二代"], GameplaySettings.portrait_style(), GameplaySettings.set_portrait_style),
 		_toggle("人物描边", GameplaySettings.actor_outline(), GameplaySettings.set_actor_outline),
 		_toggle("CRT滤镜", GameplaySettings.crt_filter(), GameplaySettings.set_crt_filter),
 		_toggle("HD-2D透视", GameplaySettings.hd2d_perspective(), GameplaySettings.set_hd2d_perspective),
+		Option.new("画面比例", ["自动", "4:3 NTSC"], GameplaySettings.display_aspect(), func(i: int):
+			GameplaySettings.set_display_aspect(i)
+			GameDisplay.apply_aspect()
+			app.touch_controls.refresh_controls()),
 	]
 	if GameDisplay.can_toggle_fullscreen():
 		entries.append(MenuEntry.new(_screen_label(), _toggle_screen.bind(app)))

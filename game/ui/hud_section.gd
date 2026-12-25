@@ -123,15 +123,18 @@ func adjusted(node: Control, bounds: Rect2) -> Rect2:
 func bind_label(caption: String, font: Font, points: int, bounds: Rect2, horizontal: HorizontalAlignment,
 		vertical: VerticalAlignment,
 		ink: Color, order: int, fit_digits := false) -> void:
-	if dialogue_page.is_empty():
+	var page_text := dialogue_page
+	if page_text.is_empty():
 		caption = DisplayText.localize(caption)
 	var node := acquire("Label", order) as Label
 	# 开窗时只有透明度在变，沿用同一份字形、字号和像素位置。
 	if node.modulate != ink:
 		node.modulate = ink
 	bounds = adjusted(node, bounds)
-	var fs := maxi(1, roundi((points + int(_font_offsets.get(node, 0))) * _ratio * text_scale))
-	var key := [caption, font, fs, bounds, horizontal, vertical, _ratio, center_ideographs, _pixel_font, fit_digits, dialogue_page]
+	var is_dialogue := name == &"DialogueBox" or not page_text.is_empty()
+	var font_scale := 1.0 if fit_digits else (GameplaySettings.dialogue_font_scale() if is_dialogue else GameplaySettings.font_scale())
+	var fs := maxi(1, roundi((points + int(_font_offsets.get(node, 0))) * _ratio * text_scale * font_scale))
+	var key := [caption, font, fs, bounds, horizontal, vertical, _ratio, center_ideographs, _pixel_font, fit_digits, page_text, font_scale]
 	if node.get_meta(&"layout_key", []) == key:
 		return
 	node.set_meta(&"layout_key", key)
@@ -139,9 +142,17 @@ func bind_label(caption: String, font: Font, points: int, bounds: Rect2, horizon
 		if fit_digits:
 			PixelUiFont.fit_digits(node, caption, bounds, _ratio, horizontal)
 			return
-		PixelUiFont.layout(node, caption, bounds, _ratio, fs, Vector2(horizontal, vertical) * 0.5, dialogue_page)
+		PixelUiFont.layout(node, caption, bounds, _ratio, fs, Vector2(horizontal, vertical) * 0.5, page_text)
 		return
 	PixelUiFont.restore(node)
+	var max_w := bounds.size.x * _ratio
+	var max_h := bounds.size.y * _ratio
+	if font_scale > 1.0 and max_w > 0.0 and max_h > 0.0:
+		var measured_w := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if measured_w > max_w and measured_w > 0.0:
+			fs = maxi(1, floori(fs * max_w / measured_w))
+		if fs > roundi(max_h):
+			fs = maxi(1, roundi(max_h))
 	var origin := bounds.position * _ratio
 	if horizontal != HORIZONTAL_ALIGNMENT_LEFT:
 		var width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -150,7 +161,7 @@ func bind_label(caption: String, font: Font, points: int, bounds: Rect2, horizon
 		# 思源宋体的汉字字面中心在基线以上 0.38 em，字号不包含上下行距。
 		origin.y += bounds.size.y * _ratio * 0.5 - font.get_ascent(fs) + 0.38 * fs
 	else:
-		origin.y += (bounds.size.y - points) * _ratio * 0.5 * vertical
+		origin.y += (bounds.size.y - float(fs) / _ratio) * _ratio * 0.5 * vertical
 	UiSkin.apply_label_font(node, font, fs)
 	node.text = caption
 	node.position = origin

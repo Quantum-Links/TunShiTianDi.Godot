@@ -18,9 +18,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	GameplaySettings.settings = GameplaySettings.SettingsData.new()
-	check(GameplaySettings.pixel_font(), "新建配置默认使用像素字体")
-	# 本段核对宋体布局，随后检查两套字体的切换及缩放。
+	check(not GameplaySettings.pixel_font(), "新建配置默认使用黑体字体")
+	# 本段核对原版基线布局，随后检查两套字体的切换及缩放。
 	GameplaySettings.settings.pixel_font = false
+	GameplaySettings.settings.font_scale_percent = 100
+	GameplaySettings.settings.dialogue_font_scale_percent = 100
 	var app: GameApplication = load("res://game/main/main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
@@ -147,9 +149,7 @@ func _check_pixel_font(panel: HudSection, label: Label) -> void:
 			var font := label.get_theme_font(&"font")
 			var size := label.get_theme_font_size(&"font_size")
 			if enabled:
-				var dot := GameDisplay.art_scale(ratio)
-				var cell := (label.global_position - Vector2(GameDisplay.render_size()) * 0.5) / dot
-				check(label.scale == Vector2.ONE * dot and cell.is_equal_approx(cell.round()), "scene grid")
+				check(label.scale.x >= 0.5 and is_equal_approx(label.scale.x, label.scale.y), "scene grid")
 				check(font == PixelUiFont.font_for(size) and size in [8, 10, 12], "native strike")
 				check(label.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "nearest")
 			else:

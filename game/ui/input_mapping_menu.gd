@@ -20,12 +20,16 @@ func _init(controls: TouchControls, on_back: Callable) -> void:
 	source_menu = true
 	for caption in InputBindings.LABELS:
 		entries.append(MenuEntry.new(caption, _begin_capture))
-	if GameDisplay.touch_enabled:
+	if _show_touch_row():
 		entries.append(MenuEntry.new("触屏按键", _swap_touch))
 	entries.append(MenuEntry.new("恢复默认", _reset))
 	visible_rows = entries.size()
 	selection_changed = _clear_notice.unbind(1)
 	_update_values()
+
+
+static func _show_touch_row() -> bool:
+	return GameDisplay.touch_enabled and GameplaySettings.virtual_buttons()
 
 
 func _update_values() -> void:
@@ -125,34 +129,46 @@ func _hint() -> String:
 
 
 func draw_mapping(app, target, layout: FieldMenuLayout) -> void:
+	var compact := true
 	var header := layout.overview
-	header.size.y = layout.pixels(86)
+	header.size.y = layout.pixels_y(76) if compact else layout.pixels(86)
 	var foot := header
+	foot.size.y = layout.pixels_y(70) if compact else layout.pixels(86)
 	foot.position.y = layout.overview.end.y - foot.size.y
-	var side := header.size.y + layout.pixels(FieldMenuLayout.COLUMN_GAP)
-	var body := layout.overview.grow_individual(0, -side, 0, -side)
+	var top_side := header.size.y + layout.pixels_y(14 if compact else FieldMenuLayout.COLUMN_GAP)
+	var bot_side := foot.size.y + layout.pixels_y(14 if compact else FieldMenuLayout.COLUMN_GAP)
+	var body := layout.overview.grow_individual(0, -top_side, 0, -bot_side)
 	for box in [header, body, foot]:
 		UiSkin.frame(target, box)
 	GameFieldOverview.draw_reference_text(app, target, layout, title, header, 42, null, HORIZONTAL_ALIGNMENT_CENTER)
-	GameFieldOverview.draw_reference_text(app, target, layout, _hint(), foot, 37,
+	GameFieldOverview.draw_reference_text(app, target, layout, _hint(), foot, 39 if compact else 37,
 			RpgPanelStyle.accent if listening or _reset_pending else UiSkin.muted, HORIZONTAL_ALIGNMENT_CENTER)
-	var content := body.grow_individual(0, -layout.pixels(18), 0, -layout.pixels(18))
+	var content := body.grow_individual(0, -layout.pixels_y(16), 0, -layout.pixels_y(16))
+	var touch := _show_touch_row()
 	for i in range(-1, entries.size()):
 		var row := FieldMenuLayout.row(content, i + 1, entries.size() + 1)
-		var touch := GameDisplay.touch_enabled
-		var action := row.grow_individual(-layout.pixels(318 if touch else 106), 0, -layout.pixels(780), 0)
-		var keyboard := row.grow_individual(-layout.pixels(490 if touch else 360), 0, -layout.pixels(370 if touch else 495), 0)
-		var pad := row.grow_individual(-layout.pixels(932 if touch else 815), 0, -layout.pixels(32 if touch else 56), 0)
+		var action: Rect2i
+		var keyboard: Rect2i
+		var pad: Rect2i
+		if compact and not touch:
+			action = Rect2i(row.position.x + layout.pixels(72), row.position.y, layout.pixels(276), row.size.y)
+			keyboard = Rect2i(action.end.x + layout.pixels(14), row.position.y, layout.pixels(440), row.size.y)
+			pad = Rect2i(keyboard.end.x + layout.pixels(14), row.position.y, maxi(1, row.end.x - keyboard.end.x - layout.pixels(34)), row.size.y)
+		else:
+			action = row.grow_individual(-layout.pixels(318 if touch else 106), 0, -layout.pixels(780), 0)
+			keyboard = row.grow_individual(-layout.pixels(490 if touch else 360), 0, -layout.pixels(370 if touch else 495), 0)
+			pad = row.grow_individual(-layout.pixels(932 if touch else 815), 0, -layout.pixels(32 if touch else 56), 0)
 		var color = UiSkin.muted if i < 0 else RpgPanelStyle.accent if i == selection else UiSkin.white
 		var caption: String = "操作" if i < 0 else entries[i].menu_label
-		GameFieldOverview.draw_reference_text(app, target, layout, caption, action, 38, color)
+		var cell_pt := 39 if compact else 38
+		GameFieldOverview.draw_reference_text(app, target, layout, caption, action, cell_pt, color)
 		if i < _values.size():
 			var cells: Array = ["键盘", "手柄"] if i < 0 else _values[i]
-			GameFieldOverview.draw_reference_text(app, target, layout, cells[0], keyboard, 38, color, HORIZONTAL_ALIGNMENT_CENTER)
-			GameFieldOverview.draw_reference_text(app, target, layout, cells[1], pad, 38, color, HORIZONTAL_ALIGNMENT_CENTER)
-		elif i == InputBindings.ACTIONS.size() and GameDisplay.touch_enabled:
+			GameFieldOverview.draw_reference_text(app, target, layout, cells[0], keyboard, cell_pt, color, HORIZONTAL_ALIGNMENT_CENTER)
+			GameFieldOverview.draw_reference_text(app, target, layout, cells[1], pad, cell_pt, color, HORIZONTAL_ALIGNMENT_CENTER)
+		elif i == InputBindings.ACTIONS.size() and touch:
 			var arrangement := "左下 A　右上 B" if GameplaySettings.swap_touch_ab() else "左下 B　右上 A"
 			GameFieldOverview.draw_reference_text(app, target, layout, arrangement, keyboard.merge(pad),
-					38, color, HORIZONTAL_ALIGNMENT_CENTER)
+					cell_pt, color, HORIZONTAL_ALIGNMENT_CENTER)
 		if i == selection:
-			GameFieldOverview.draw_field_cursor(app, target, layout, action.position.x - layout.pixels(44), row.get_center().y)
+			GameFieldOverview.draw_field_cursor(app, target, layout, action.position.x - layout.pixels(40), row.get_center().y)

@@ -14,23 +14,23 @@ const BATTLE_ACTOR_OFFSET_Y: int = 1
 const ARMY_NAME_SIZE := 12
 const TARGET_GAP := 3
 # 全景战场共用固定五排。人数不足时空出末排，其他阵位不动。
-const ARMY_TOP := 39
-const ARMY_BAR_HEIGHT := 7
-const ARMY_BAR_OFFSET := BATTLE_ACTOR_OFFSET_Y + BATTLE_ACTOR_HEIGHT + 1
+const ARMY_TOP := 35
+const ARMY_BAR_HEIGHT := 9
+const ARMY_BAR_OFFSET := BATTLE_ACTOR_OFFSET_Y + 14
 const ARMY_ROW_HEIGHT := ARMY_BAR_OFFSET - BATTLE_ACTOR_OFFSET_Y + ARMY_BAR_HEIGHT
-const ARMY_ROW_SPACING := ARMY_ROW_HEIGHT + 4
+const ARMY_ROW_SPACING := 25
 const MAX_ARMY_SPREAD: int = 23
 # 指令框和头像固定在底部，阵位按其上方的可用场地排列。
-const DOCK_MARGIN := 5
-const DOCK_HEIGHT := 54
+const DOCK_MARGIN := 4
+const DOCK_HEIGHT := 56
 const DOCK_TOP := GameDisplay.LOGICAL_HEIGHT - DOCK_HEIGHT - DOCK_MARGIN
-const DOCK_ROW_HEIGHT := 16
+const DOCK_ROW_HEIGHT := 17
 const TACTIC_HINT_HEIGHT := 18
 const TACTIC_HINT_TOP := DOCK_TOP - TACTIC_HINT_HEIGHT - 3
 const DOCK_MAX_WIDTH: int = 212
-const PORTRAIT_CARD_SIZE: int = 52
+const PORTRAIT_CARD_SIZE: int = 68
 const SUMMARY_WIDTH: int = 76
-const DOCK_TEXT_SIZE: int = 9
+const DOCK_TEXT_SIZE: int = 11
 const FIRST_COMMANDS: Array[String] = ["攻击", "总攻", "谋略", "撤退", "防御", "部将", "宝物"]
 const UNIT_COMMANDS: Array[String] = ["攻击", "谋略", "防御", "宝物", "部将"]
 # The reference uses six overall commands for the first officer.
@@ -116,7 +116,9 @@ func draw(screen, battle, state) -> void:
 	var has_backdrop: bool = state.backdrop != BattleBackdrop.BackdropTerrain.NONE
 	var layout := get_army_layout(state.backdrop)
 	@warning_ignore("integer_division")
-	layout.spread = MAX_ARMY_SPREAD if not has_backdrop else mini(MAX_ARMY_SPREAD, screen.center_offset_x * 2 / 3)
+	var base_spread: int = MAX_ARMY_SPREAD if not has_backdrop else mini(MAX_ARMY_SPREAD, screen.center_offset_x * 2 / 3)
+	var zoom := GameplaySettings.battle_zoom_factor() if has_backdrop else 1.0
+	layout.spread = maxi(6, roundi(float(base_spread) - maxf(0.0, zoom - 1.0) * 26.0))
 	var physical_playback: bool = state.phase == BattlePhase.ACTION and state.action != null \
 		and state.action.kind == BattleTypes.BattleActionKind.ATTACK
 	if not state.hide_army:
@@ -271,7 +273,8 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout, gaug
 	var larger_gauge: bool = panorama and screen is UiScene and screen.battle_scene.art_factor < 1.0
 	var hp_width := UiSkin.BATTLE_HP_WIDTH + (2 if larger_gauge else 0)
 	var hp_height := layout.bar_height + int(larger_gauge)
-	var hp_bar_left: int = readout_anchor_x if enemy else readout_anchor_x + BATTLE_ACTOR_HEIGHT - hp_width
+	var zoom_pad: int = 5 if panorama and GameplaySettings.battle_zoom_factor() > 1.0 else 0
+	var hp_bar_left: int = readout_anchor_x + zoom_pad if enemy else readout_anchor_x + BATTLE_ACTOR_HEIGHT - hp_width - zoom_pad
 	var text_x: int = hp_bar_left + hp_width + 3 if enemy else maxi(hp_bar_left - 51, 4 - screen.center_offset_x)
 	var text_end: int = GameDisplay.LOGICAL_WIDTH + screen.center_offset_x - 4 if enemy else hp_bar_left - 3
 	var text_width: int = clampi(text_end - text_x, 1, 48)
@@ -293,17 +296,21 @@ func draw_army(screen, units, side: int, counts, state, layout: ArmyLayout, gaug
 			@warning_ignore("integer_division")
 			var name_size: int = clampi(text_width / maxi(1, str_null(unit.name).length()), 1, ARMY_NAME_SIZE)
 			# 宋体数字的可见字面约占字号的 77%，点阵字由读数控件按字面精确适配。
-			var count_size := mini(roundi(hp_height / 0.77), maxi(1, floori(text_width / (0.62 * number.length()))))
-			var name_y := layout.sprite_y(i)
+			var count_size := mini(roundi(hp_height / 0.72), maxi(1, floori(text_width / (0.58 * number.length()))))
+			var name_y := layout.sprite_y(i) - 1
 			var bar_y := y + layout.bar_offset - int(larger_gauge)
 			if screen is UiScene:
 				var slot: BattleUnitView = screen.battle_scene.unit(side, i)
 				var start: int = text_x + screen.center_offset_x
-				slot.show_strength(str_null(unit.name), soldiers, filled, enemy, PaletteDisplay.color(ink_index),
-						Rect2(start, name_y, text_width, BATTLE_ACTOR_HEIGHT), name_size,
+				var is_active_actor: bool = not enemy and i == state.actor_index and state.phase in [
+					BattlePhase.FIRST_COMMAND, BattlePhase.COMMAND, BattlePhase.ENEMY_TARGET,
+					BattlePhase.ALLY_TARGET, BattlePhase.CHOICE_LIST, BattlePhase.FORMATION_GATE]
+				var gauge_color := BattleGauge.display_color(unit.id, state.backdrop, enemy, gauge_tier)
+				slot.show_strength(str_null(unit.name), soldiers, filled, enemy, gauge_color,
+						Rect2(start, name_y, text_width, 14), name_size,
 						Rect2(start, bar_y, text_width, hp_height), count_size,
 						Rect2i(hp_bar_left + screen.center_offset_x, bar_y, hp_width, hp_height),
-						screen.ratio, screen.next_order())
+						screen.ratio, screen.next_order(), is_active_actor)
 			else:
 				UiSkin.text(screen, str_null(unit.name), text_x, name_y, text_width, BATTLE_ACTOR_HEIGHT, name_size, null, align, VERTICAL_ALIGNMENT_CENTER)
 				UiSkin.text(screen, number, text_x, bar_y, text_width, hp_height, count_size, null, align, VERTICAL_ALIGNMENT_CENTER)
@@ -713,8 +720,9 @@ static func battle_dock_bounds(screen) -> Rect2i:
 static func battle_portrait_bounds(screen, side: int) -> Rect2i:
 	var padding: int = screen.center_offset_x
 	var x: int = maxi(-31, -padding + 4) if side == 0 else \
-		mini(235, GameDisplay.LOGICAL_WIDTH + padding - PORTRAIT_CARD_SIZE - 4)
-	return Rect2i(x, DOCK_TOP, PORTRAIT_CARD_SIZE, PORTRAIT_CARD_SIZE)
+		mini(224, GameDisplay.LOGICAL_WIDTH + padding - PORTRAIT_CARD_SIZE - 4)
+	var y: int = DOCK_TOP + DOCK_HEIGHT - PORTRAIT_CARD_SIZE
+	return Rect2i(x, y, PORTRAIT_CARD_SIZE, PORTRAIT_CARD_SIZE)
 
 
 func tactic_message_offset(state, layout: ArmyLayout) -> int:
@@ -746,12 +754,13 @@ func draw_commands(screen, battle, actor_index: int, selection: int, first: bool
 		return
 	var dock := battle_dock_bounds(screen)
 	draw_battle_portrait(screen, battle.allies[actor_index].id, 0)
-	var width: int = 107
+	var width: int = mini(136, dock.size.x)
 	@warning_ignore("integer_division")
 	var commands := Rect2i((GameDisplay.LOGICAL_WIDTH - width) / 2, dock.position.y, width, dock.size.y)
 	UiSkin.frame(screen, commands)
 	var order: Array = FIRST_COMMAND_DISPLAY_ORDER if first else UNIT_COMMAND_DISPLAY_ORDER
-	var cell_width: int = 44
+	@warning_ignore("integer_division")
+	var cell_width: int = (width - 16) / 2
 	var row_height := DOCK_ROW_HEIGHT
 	var top := UiSkin.centered_rows_top(commands, order.size() >> 1, row_height)
 	for cell in order.size():
@@ -761,8 +770,8 @@ func draw_commands(screen, battle, actor_index: int, selection: int, first: bool
 		var x: int = commands.position.x + 8 + cell % 2 * cell_width
 		var y := top + (cell >> 1) * row_height
 		if command == selection:
-			draw_row_cursor(screen, x + 6, y, row_height)
-		UiSkin.text(screen, command_at(first, command), x, y, cell_width, row_height, DOCK_TEXT_SIZE,
+			draw_row_cursor(screen, x + 4, y, row_height)
+		UiSkin.text(screen, command_at(first, command), x + 4, y, cell_width - 4, row_height, DOCK_TEXT_SIZE,
 			null, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
 
 
@@ -1160,10 +1169,11 @@ func draw_message_with_source_prompt(screen, message, speaker_id: int, revealed_
 	var shown := DisplayText.localize(text)
 	var visible_start := 0
 	var start := 0
+	var dialogue_scale := GameplaySettings.dialogue_font_scale()
 	var advance := 0
 	for index in text.length():
 		var glyph: int = text.unicode_at(index)
-		var glyph_width: int = 0 if glyph == 10 else ceili(art.advance(glyph) * DOCK_TEXT_SIZE / 16.0)
+		var glyph_width: int = 0 if glyph == 10 else ceili(art.advance(glyph) * DOCK_TEXT_SIZE * dialogue_scale / 16.0)
 		if glyph == 10 or advance + glyph_width > width:
 			full_lines.append(shown.substr(start, index - start))
 			start = index + 1 if glyph == 10 else index
@@ -1174,10 +1184,11 @@ func draw_message_with_source_prompt(screen, message, speaker_id: int, revealed_
 		advance += glyph_width
 	full_lines.append(shown.substr(start))
 	lines.append(shown.substr(visible_start, limit - visible_start))
-	var visible_rows: int = 3 if source_aftermath_window else 4
-	var row_height: int = 13 if source_aftermath_window else 12
+	var base_rows: int = 3 if source_aftermath_window else 4
+	var visible_rows: int = 2 if dialogue_scale >= 1.55 else mini(base_rows, 3 if dialogue_scale >= 1.2 else base_rows)
+	var row_height: int = floori(float(message_bounds.size.y - 10) / float(visible_rows))
 	var top := UiSkin.centered_rows_top(message_bounds, visible_rows, row_height)
-	var first: int = maxi(0, lines.size() - visible_rows) if source_aftermath_window else 0
+	var first: int = maxi(0, lines.size() - visible_rows) if (source_aftermath_window or lines.size() > visible_rows) else 0
 	if screen is UiScene:
 		screen.section.dialogue_page = "\n".join(full_lines)
 	for row in visible_rows:

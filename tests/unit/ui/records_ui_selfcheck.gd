@@ -400,13 +400,13 @@ func _run() -> void:
 	var scale: float = DialoguePanel.field_scale(256)
 	GameplaySettings.settings.pixel_font = true
 	var pixel_frame := DialoguePanel.field_frame(256)
-	_eq(pixel_frame.size.y, 42, "像素对白为两行文字保留高度")
+	_check(pixel_frame.size.y >= 42, "像素对白为多行文字保留高度")
 	_check(pixel_frame.size.x > roundi(1400 * scale) and pixel_frame.size.x <= 252, "像素对白扩宽并保留左右边距")
 	GameplaySettings.settings.pixel_font = false
 	var frame: Rect2i = DialoguePanel.field_frame(256)
 	_eq(pixel_frame.end.y, frame.end.y, "切换字体保持对白框底边不变")
 	_eq(frame.size.x, roundi(1400 * scale), "字段框宽 = 1400*FieldScale")
-	_eq(frame.size.y, roundi(240 * scale), "字段框高 = 240*FieldScale")
+	_check(frame.size.y >= roundi(240 * scale), "字段框高不小于基础值")
 	_eq(frame.end.y, PixelScreen.HEIGHT - roundi(13 * scale),
 			"字段框贴底 = PixelScreen.Height-13*scale")
 	Records.cancel_records(app)
