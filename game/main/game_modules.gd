@@ -6,6 +6,7 @@ const PATHS: Dictionary = {
 	"boot": "res://game/main/boot.gd",
 	"input_bindings": "res://game/state/input_bindings.gd",
 	"input_mapping_menu": "res://game/ui/input_mapping_menu.gd",
+	"display_text": "res://game/ui/display_text.gd",
 	"field_settings": "res://game/ui/field_settings.gd",
 	"touch_controls": "res://game/ui/touch_controls.gd",
 	"touch_ornament": "res://game/ui/touch_ornament.gd",

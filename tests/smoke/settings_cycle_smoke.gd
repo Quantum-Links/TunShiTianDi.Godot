@@ -71,6 +71,15 @@ func _run() -> void:
 	await _enter(titles[0])
 	_check(panel.entries.size() == (6 if GameDisplay.touch_enabled else 5), "common options")
 	_check(panel.entries.back().caption == "语言", "language option last")
+	# 从当前菜单切换并切回，确认已显示的标签立即刷新，键盘和触屏都能返回首行。
+	for step in panel.entries.size() - 1:
+		await _press("move_down")
+	await _press("move_right")
+	_check(_visible("語言") and _visible("背景音樂"), "traditional labels after switch")
+	await _press("move_left")
+	_check(_visible("语言") and _visible("背景音乐"), "simplified labels after switch")
+	for step in panel.entries.size() - 1:
+		await _press("move_up")
 	await _cycle(["文字速度", "音量", "背景音乐", "按键记忆"],
 			[["正常", "瞬间"], ["0%", "25%", "50%", "75%", "100%"], ["FC版", "增强版"], toggle], [0, 3, 0, 0])
 	await _press("fc_confirm")
