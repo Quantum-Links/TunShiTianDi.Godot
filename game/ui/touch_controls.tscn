@@ -38,6 +38,11 @@ rotation = 3.141592653589793
 [node name="Left" parent="DirectionPad" instance=ExtResource("direction")]
 rotation = 4.71238898038469
 
+[node name="SlideArrow" parent="." instance=ExtResource("direction")]
+visible = false
+modulate = Color(1, 1, 1, 0.5)
+pivot_offset = Vector2(120, 270)
+
 [node name="Confirm" type="Control" parent="."]
 offset_left = 2193.0
 offset_top = 566.0

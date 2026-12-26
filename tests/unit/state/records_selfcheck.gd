@@ -367,6 +367,8 @@ func _run() -> void:
 	GameplaySettings.set_input_memory(true)
 	_eq(GameplaySettings.master_volume(), 4, "旧配置默认满音量")
 	_check(GameplaySettings.fullscreen(), "旧配置默认全屏")
+	_check(GameplaySettings.touch_pad(), "旧配置默认十字键")
+	GameplaySettings.set_touch_pad(false)
 	GameplaySettings.set_master_volume(0)
 	GameplaySettings.set_fullscreen(false)
 	GameplaySettings.settings = null
@@ -401,6 +403,7 @@ func _run() -> void:
 	GameplaySettings.settings = null
 	_eq(GameplaySettings.master_volume(), 2, "调整其他选项后音量保留")
 	_check(not GameplaySettings.fullscreen(), "窗口模式保留")
+	_check(not GameplaySettings.touch_pad(), "滑动操作选择保留")
 	_check(GameplaySettings.pixel_font(), "修改其他设置后仍保留像素字体")
 	_check(GameplaySettings.input_memory(), "修改其他设置并重新加载后仍开启按键记忆")
 	_check(GameplaySettings.no_food_consumption() and GameplaySettings.walk_through_walls(), "读取行军开关")
