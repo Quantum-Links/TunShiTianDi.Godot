@@ -101,6 +101,7 @@ func touch_test() -> void:
 	await tap(KEY_J)
 	check(app.menu.title == "常用设置", "进入常用设置")
 	await tap(KEY_UP)
+	await tap(KEY_UP)
 	await shot("virtual")
 	check(app.menu.entries[app.menu.selection].caption == "虚拟按键", "虚拟按键设置")
 	finger(0, true, pad._center(a))
