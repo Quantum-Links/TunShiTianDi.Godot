@@ -29,6 +29,7 @@ window/size/window_width_override=768
 window/size/window_height_override=720
 window/stretch/aspect="expand"
 window/handheld/orientation.android=4
+window/handheld/orientation.ios=4
 
 [input]
 

@@ -9,7 +9,7 @@ const WINDOWED_WIDTH: int = 1024
 const WINDOWED_HEIGHT: int = 960
 
 ## 桌面可用 -- --touch-controls 在独立窗口预览手机布局。
-static var touch_enabled := OS.has_feature("android") or "--touch-controls" in OS.get_cmdline_user_args()
+static var touch_enabled := OS.has_feature("android") or OS.has_feature("ios") or "--touch-controls" in OS.get_cmdline_user_args()
 ## 安全区和移动端帧率限制与虚拟按键的显示开关相互独立。
 static var safe_margin := Vector2i.ZERO
 static var touch_hud_width := 0

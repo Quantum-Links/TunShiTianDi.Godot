@@ -127,7 +127,7 @@ func _layout() -> void:
 	if window.x < 2 or window.y < 2:
 		return
 	var margin := Vector2i.ZERO
-	if OS.has_feature("android"):
+	if OS.has_feature("android") or OS.has_feature("ios"):
 		var safe := DisplayServer.get_display_safe_area().intersection(Rect2i(Vector2i.ZERO, window))
 		if safe.has_area():
 			margin = safe.position.max(window - safe.end).min(window / 4)
@@ -224,7 +224,7 @@ func _input(event: InputEvent) -> void:
 			_release(event.index)
 	elif event is InputEventScreenDrag:
 		_drag(event.index, event.position)
-	elif not OS.has_feature("android") and event.device != InputEvent.DEVICE_ID_EMULATION:
+	elif not (OS.has_feature("android") or OS.has_feature("ios")) and event.device != InputEvent.DEVICE_ID_EMULATION:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				_press(MOUSE, event.position)
