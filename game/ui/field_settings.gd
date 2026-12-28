@@ -123,6 +123,8 @@ static func _show_display(app) -> void:
 		_toggle("CRT滤镜", GameplaySettings.crt_filter(), GameplaySettings.set_crt_filter),
 		_toggle("HD-2D透视", GameplaySettings.hd2d_perspective(), GameplaySettings.set_hd2d_perspective),
 	]
+	if not GameDisplay.touch_enabled:
+		entries.append(_toggle("掌机性能模式", GameplaySettings.handheld_mode(), GameplaySettings.set_handheld_mode))
 	if GameDisplay.can_toggle_fullscreen():
 		entries.append(MenuEntry.new(_screen_label(), _toggle_screen.bind(app)))
 	_show_group(app, entries)

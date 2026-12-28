@@ -383,6 +383,9 @@ func _run() -> void:
 	_check(not GameplaySettings.crt_filter(), "旧设置缺少 CRT 选项时默认关闭")
 	_check(GameplaySettings.SettingsData.new().hd2d_perspective, "新配置默认开启 HD-2D 透视")
 	_check(GameplaySettings.hd2d_perspective(), "旧设置默认开启 HD-2D 透视")
+	_check(not GameplaySettings.SettingsData.new().handheld_mode and not GameplaySettings.handheld_mode(),
+			"新旧设置都默认关闭掌机性能模式")
+	GameplaySettings.set_handheld_mode(true)
 	GameplaySettings.set_hd2d_perspective(false)
 	GameplaySettings.set_crt_filter(true)
 	_check(GameplaySettings.actor_outline(), "旧设置默认保留人物描边")
@@ -418,6 +421,8 @@ func _run() -> void:
 		and settings_json.get("inputMemory") == true
 		and settings_json.get("actorOutline") == false, "设置文件保留所有选项")
 	_check(GameplaySettings.crt_filter(), "手动开启 CRT 滤镜后重新加载")
+	_check(GameplaySettings.handheld_mode(), "掌机性能模式重新加载后保留")
+	GameplaySettings.set_handheld_mode(false)
 	_check(not GameplaySettings.hd2d_perspective(), "关闭 HD-2D 透视后重新加载，独立于 CRT")
 	GameplaySettings.set_hd2d_perspective(true)
 	GameplaySettings.set_crt_filter(false)

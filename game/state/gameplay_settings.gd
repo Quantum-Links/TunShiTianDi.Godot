@@ -20,6 +20,7 @@ class SettingsData extends RefCounted:
 	var language := GameplaySettings.default_language()
 	var crt_filter: bool = false
 	var hd2d_perspective: bool = true
+	var handheld_mode: bool = false
 	var actor_outline: bool = true
 	var virtual_buttons := VirtualButtons.AUTO
 	var swap_touch_ab: bool = false
@@ -43,6 +44,7 @@ class SettingsData extends RefCounted:
 			"language": language,
 			"crtFilter": crt_filter,
 			"hd2dPerspective": hd2d_perspective,
+			"handheldMode": handheld_mode,
 			"actorOutline": actor_outline,
 			"virtualButtons": virtual_buttons,
 			"swapTouchAB": swap_touch_ab,
@@ -78,6 +80,8 @@ class SettingsData extends RefCounted:
 			crt_filter = JsonFields.saved_flag(d["crtFilter"])
 		if d.has("hd2dPerspective"):
 			hd2d_perspective = JsonFields.saved_flag(d["hd2dPerspective"], hd2d_perspective)
+		if d.has("handheldMode"):
+			handheld_mode = JsonFields.saved_flag(d["handheldMode"])
 		if d.has("actorOutline"):
 			actor_outline = JsonFields.saved_flag(d["actorOutline"], actor_outline)
 		if d.has("virtualButtons"):
@@ -185,6 +189,10 @@ static func hd2d_perspective() -> bool:
 	return _current().hd2d_perspective
 
 
+static func handheld_mode() -> bool:
+	return _current().handheld_mode
+
+
 static func actor_outline() -> bool:
 	return _current().actor_outline
 
@@ -270,6 +278,10 @@ static func set_crt_filter(enabled: bool) -> void:
 
 static func set_hd2d_perspective(enabled: bool) -> void:
 	_update_settings(func(data): data.hd2d_perspective = enabled)
+
+
+static func set_handheld_mode(enabled: bool) -> void:
+	_update_settings(func(data): data.handheld_mode = enabled)
 
 
 static func set_actor_outline(enabled: bool) -> void:

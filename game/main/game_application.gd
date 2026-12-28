@@ -22,6 +22,7 @@ var text_formatter: RomTextFormatter = null
 @onready var ui_scene: UiScene = $UiControls
 @onready var touch_controls: TouchControls = $TouchControls
 @onready var crt_layer: CanvasLayer = $CrtLayer
+@onready var direct_screen: DirectScreen = $DirectScreen
 @onready var transition_scene: TransitionScene = $TransitionLayer
 var navigation: WorldNavigation = null
 var world_view: WorldView = null
@@ -840,6 +841,7 @@ func update_hud(hud: UiScene, units: BattleScene, backdrop_only := false) -> voi
 ## 画面切换时只更新当前场景，隐藏的页面不参与合成。
 func render_frame() -> void:
 	crt_layer.visible = GameplaySettings.crt_filter()
+	_present_screen(GameplaySettings.handheld_mode() and not crt_layer.visible)
 	var transition := mode == ScreenMode.TRANSITION
 	var ending := mode == ScreenMode.ENDING
 	var title := mode == ScreenMode.TITLE and not records_active
@@ -941,6 +943,12 @@ func hud_width() -> int:
 	return GameDisplay.hud_width(wide_canvas_width())
 
 
+## 直接画到屏幕时由清屏铺黑底，不必再画一遍背景。
+func _present_screen(direct: bool) -> void:
+	direct_screen.present(direct)
+	$Background.visible = not direct_screen.active
+
+
 ## 等待本帧合成完成后再截图。无图形设备的测试直接检查节点状态。
 func capture_frame_async(path: String) -> void:
 	if DisplayServer.get_name() == "headless":
@@ -954,6 +962,10 @@ func capture_frame(path: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	if direct_screen.active:
+		# 直接画到屏幕时读不到主画面，改回中间图重画一次，下一帧自动恢复。
+		_present_screen(false)
+		RenderingServer.force_draw(false)
 	var image := get_viewport().get_texture().get_image()
 	if image == null or image.is_empty() or image.save_png(path) != OK:
 		push_warning("无法保存视口截图 " + path)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3 uid="uid://c1main0scene0"]
+[gd_scene load_steps=14 format=3 uid="uid://c1main0scene0"]
 
 [ext_resource type="Script" path="res://game/main/game_application.gd" id="1_app"]
 [ext_resource type="PackedScene" path="res://game/world/world.tscn" id="4_world"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://game/audio/game_audio.gd" id="3_audio"]
 [ext_resource type="PackedScene" path="res://game/ui/touch_controls.tscn" id="11_touch"]
 [ext_resource type="Shader" path="res://game/rendering/crt.gdshader" id="12_crt"]
+[ext_resource type="Script" path="res://game/rendering/direct_screen.gd" id="13_direct"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_crt"]
 shader = ExtResource("12_crt")
@@ -26,6 +27,9 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
+
+[node name="DirectScreen" type="Node" parent="."]
+script = ExtResource("13_direct")
 
 [node name="WorldScene" parent="." instance=ExtResource("4_world")]
 

@@ -94,11 +94,19 @@ func _run() -> void:
 	await _enter(titles[1])
 	_check(not _visible("关闭后双指轻点屏幕即可恢复"), "no touch hint in display")
 	_check(not app.crt_layer.visible and not GameplaySettings.crt_filter(), "CRT starts disabled")
-	await _cycle(["像素字体", "武将头像", "人物描边", "CRT滤镜", "HD-2D透视"],
-			[toggle, ["默认", "一代", "二代"], toggle, toggle, toggle], [1, 0, 1, 0, 1])
+	var display := ["像素字体", "武将头像", "人物描边", "CRT滤镜", "HD-2D透视"]
+	var display_choices := [toggle, ["默认", "一代", "二代"], toggle, toggle, toggle]
+	var display_initial := [1, 0, 1, 0, 1]
+	_check(_visible("掌机性能模式") != GameDisplay.touch_enabled, "handheld mode outside touch only")
+	if not GameDisplay.touch_enabled:
+		display.append("掌机性能模式")
+		display_choices.append(toggle)
+		display_initial.append(0)
+	await _cycle(display, display_choices, display_initial)
+	_check(not GameplaySettings.handheld_mode() and not app.direct_screen.active, "restore default output")
 	_check(GameplaySettings.hd2d_perspective(), "restore perspective")
 	_check(GameplaySettings.actor_outline() and not app.crt_layer.visible, "restore outline and CRT")
-	_check(panel.entries.size() == (6 if GameDisplay.can_toggle_fullscreen() else 5), "platform display options")
+	_check(panel.entries.size() == display.size() + int(GameDisplay.can_toggle_fullscreen()), "platform display options")
 	if GameDisplay.can_toggle_fullscreen():
 		var mode := root.mode
 		await _press("move_down")
@@ -106,10 +114,10 @@ func _run() -> void:
 		var label: String = panel.entries[panel.selection].menu_label
 		_check(root.mode == mode and label.begins_with("切换到"), "fullscreen requires confirm")
 		await _press("fc_confirm")
-		_check(root.mode != mode and app.menu == panel and panel.selection == 5
-				and panel.entries[5].menu_label != label, "toggle screen in place")
+		_check(root.mode != mode and app.menu == panel and panel.selection == display.size()
+				and panel.entries[display.size()].menu_label != label, "toggle screen in place")
 		await _press("fc_confirm")
-		_check(root.mode == mode and panel.entries[5].menu_label == label, "restore screen mode")
+		_check(root.mode == mode and panel.entries[display.size()].menu_label == label, "restore screen mode")
 	await _leave(titles[1])
 	await _press("move_down")
 	await _enter(titles[2])
