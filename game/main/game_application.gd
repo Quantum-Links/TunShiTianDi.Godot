@@ -163,6 +163,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 		get_window().focus_entered.connect(_sync_field_refresh)
+	SceneCapture.prepare_scenes()
 	world_scene.request_world_map()
 	database = RomDatabase.load_game()
 	if database == null:

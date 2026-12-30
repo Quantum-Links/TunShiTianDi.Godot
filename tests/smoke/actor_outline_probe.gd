@@ -28,7 +28,7 @@ func _run() -> void:
 	canvas.transparent_bg = true
 	canvas.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(canvas)
-	var actor := WorldScene.ACTOR_SCENE.instantiate() as FieldActor
+	var actor := WorldScene.new_actor()
 	canvas.add_child(actor)
 	actor._show_frame(pose)
 	actor.position = Vector2(40, 40)
@@ -45,7 +45,7 @@ func _run() -> void:
 	var actors := Node2D.new()
 	actors.name = "Actors"
 	field.canvas.add_child(actors)
-	var figure: FieldActor = WorldScene.ACTOR_SCENE.instantiate()
+	var figure: FieldActor = WorldScene.new_actor()
 	actors.add_child(figure)
 	figure._show_frame(pose)
 	figure.position = Vector2(40, 40)

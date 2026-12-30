@@ -3,9 +3,11 @@ extends RefCounted
 ## 每张快照只绘制一次。保留 SubViewport 的纹理直到最后一段转场用完它。
 ## 和实时帧共享关卡、动画、字体等资源，快照中的控件与相机各自独立。
 
-const BATTLE_SCENE := preload("res://game/battle/battle.tscn")
-const ENCOUNTER_HUD := preload("res://game/ui/encounter_hud.tscn")
-const UI_SCENE := preload("res://game/ui/ui_scene.tscn")
+## 不能用 preload。编译脚本的线程持有 GDScript 缓存锁并等待场景，加载该场景的线程
+## 又要等同一把锁来读取场景里的脚本，启动时会卡在标题图。主场景就绪后再载入。
+static var _battle_scene: PackedScene
+static var _encounter_hud: PackedScene
+static var _ui_scene: PackedScene
 
 var viewport: SubViewport
 var width: int
@@ -14,7 +16,17 @@ var _battle: BattleScene
 var _hud: UiScene
 
 
+## 启动时载入并保留引用，首次转场不必再读盘。
+static func prepare_scenes() -> void:
+	if _battle_scene != null:
+		return
+	_battle_scene = load("res://game/battle/battle.tscn")
+	_encounter_hud = load("res://game/ui/encounter_hud.tscn")
+	_ui_scene = load("res://game/ui/ui_scene.tscn")
+
+
 func _init(app: GameApplication, canvas_width: int, transparent := false) -> void:
+	prepare_scenes()
 	width = canvas_width
 	var window := GameDisplay.render_size()
 	var display := GameDisplay.frame_rect(window.x, window.y)
@@ -103,7 +115,7 @@ func render_actors(app: GameApplication) -> void:
 	viewport.add_child(root)
 	GameDisplay.apply_canvas_layout(root, width, true)
 	for pose in poses:
-		var actor := WorldScene.ACTOR_SCENE.instantiate() as FieldActor
+		var actor := WorldScene.new_actor()
 		root.add_child(actor)
 		var id := clampi(pose.id, 0, BattleCharacterArt.CHARACTER_COUNT - 1)
 		actor.field_material = ink if not pose.bed else null
@@ -120,12 +132,12 @@ func render_actors(app: GameApplication) -> void:
 func prepare_encounter() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_prepare_battle()
-	_hud = ENCOUNTER_HUD.instantiate()
+	_hud = _encounter_hud.instantiate()
 	viewport.add_child(_hud)
 
 
 func _prepare_battle() -> void:
-	_battle = BATTLE_SCENE.instantiate()
+	_battle = _battle_scene.instantiate()
 	viewport.add_child(_battle)
 	_battle.setup()
 	_battle.set_native_active(true)
@@ -153,7 +165,7 @@ func render_game(app: GameApplication, retain_opacity: bool, background_only := 
 		var window := GameDisplay.render_size()
 		opening.present(GameDisplay.frame_rect(window.x, window.y).position, ratio, app.opening_oath_scene)
 	if _hud == null:
-		_hud = UI_SCENE.instantiate()
+		_hud = _ui_scene.instantiate()
 		viewport.add_child(_hud)
 	_hud.frozen = not retain_opacity
 	if retain_opacity:
