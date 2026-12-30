@@ -286,7 +286,7 @@ func _check_unreadable_sheet(scene: BattleScene) -> void:
 	var pose := AtlasTexture.new()
 	pose.atlas = source
 	pose.region = Rect2(16, 0, 16, 16)
-	var actor := WorldScene.ACTOR_SCENE.instantiate() as FieldActor
+	var actor := WorldScene.new_actor()
 	actor._show_frame(pose)
 	_ok(actor.texture == source and actor.region_enabled and actor.region_rect == pose.region
 			and actor.offset == Vector2(-8, -8), "unreadable walk sheet uses original source region")

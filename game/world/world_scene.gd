@@ -61,7 +61,7 @@ var water_tileset: TileSet = null
 var shore_tileset: TileSet = null
 var soil_tileset: TileSet = null
 
-const ACTOR_SCENE := preload("res://game/world/field_actor.tscn")
+static var _actor_scene: PackedScene
 var actor_pool: Array[FieldActor] = []
 var _actor_draws: Array = []  # WorldActorDraw（collect_actors 复用缓冲）
 var _windows: Dictionary[int, TileWindow] = {}
@@ -78,6 +78,13 @@ var _tilesets_ready: bool = false
 # 重建计数（自检/诊断用：键控门控生效时保持低位）。
 var map_rebuilds: int = 0
 var water_rebuilds: int = 0
+
+
+## 首次使用时载入。脚本 preload 带脚本的场景会让后台加载偶发死锁，见 SceneCapture。
+static func new_actor() -> FieldActor:
+	if _actor_scene == null:
+		_actor_scene = load("res://game/world/field_actor.tscn")
+	return _actor_scene.instantiate() as FieldActor
 
 
 func request_world_map() -> void:
@@ -593,7 +600,7 @@ func has_terrain() -> bool:
 
 func _actor_sprite(index: int) -> FieldActor:
 	while actor_pool.size() <= index:
-		var sprite := ACTOR_SCENE.instantiate() as FieldActor
+		var sprite := new_actor()
 		sprite.name = "Leader" if index == 0 else "Actor%d" % index
 		actors_root.add_child(sprite)
 		actor_pool.append(sprite)
